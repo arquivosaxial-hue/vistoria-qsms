@@ -7,7 +7,8 @@
 //
 // Dois jeitos de cadastrar:
 //  1. Login simples ("joao.silva", sem @): vira "joao.silva@vistoria-qsms.app".
-//     A admin define a senha inicial e passa para o técnico. Sem e-mail.
+//     A admin define uma senha PROVISÓRIA e passa para o técnico. Sem e-mail.
+//     No primeiro acesso (user_metadata.trocar_senha) o app pede a senha dele.
 //  2. E-mail de verdade ("joao@construtoraaxial.com.br") + "enviar e-mail":
 //     a pessoa recebe o botão "Criar minha senha" (link de uso único) e
 //     escolhe a própria senha. Ninguém além dela fica sabendo qual é.
@@ -166,7 +167,8 @@ Deno.serve(async (req) => {
       if (senha.length < 8) return erro('A senha precisa ter pelo menos 8 caracteres.');
 
       const { data, error } = await adm.auth.admin.createUser({
-        email: login, password: senha, email_confirm: true, user_metadata: { nome },
+        // senha passada pela admin é PROVISÓRIA: o app pede uma nova no primeiro acesso
+        email: login, password: senha, email_confirm: true, user_metadata: { nome, trocar_senha: !comEmail },
       });
       if (error || !data?.user) {
         if (/already|exists/i.test(error?.message || '')) {
@@ -221,7 +223,8 @@ Deno.serve(async (req) => {
     if (acao === 'senha') {
       const senha = String(corpo.senha || '');
       if (senha.length < 8) return erro('A senha precisa ter pelo menos 8 caracteres.');
-      const { error } = await adm.auth.admin.updateUserById(id, { password: senha });
+      // provisória: no próximo acesso o app pede para a pessoa criar a dela
+      const { error } = await adm.auth.admin.updateUserById(id, { password: senha, user_metadata: { trocar_senha: true } });
       if (error) return erro(traduzir(error.message));
       await auditar('redefiniu senha', id, `${p.nome} <${p.email}>`);
       return resposta({ ok: true });

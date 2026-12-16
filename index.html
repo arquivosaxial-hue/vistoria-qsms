@@ -276,7 +276,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.2.0';
+const APP_VERSION = 'v1.3.0';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -415,6 +415,8 @@ function traduzErro(e) {
   if (/invalid login credentials/i.test(m)) return 'Usuário ou senha incorretos.';
   if (/banned|user is banned/i.test(m)) return 'Este acesso está bloqueado. Fale com a engenheira.';
   if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Sem conexão com a internet. Confira o sinal e tente de novo.';
+  if (/different from the old password/i.test(m)) return 'A nova senha precisa ser diferente da senha provisória.';
+  if (/password should be at least|weak password/i.test(m)) return 'Senha fraca: use pelo menos 8 caracteres.';
   if (/jwt|session/i.test(m)) return 'Sua sessão expirou. Entre novamente.';
   return m || 'Erro inesperado.';
 }
@@ -439,7 +441,9 @@ const SB = {
     const { error } = await this.db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
     if (error) throw error;
   },
-  async novaSenha(senha) { const { error } = await this.db.auth.updateUser({ password: senha }); if (error) throw error; },
+  async novaSenha(senha) { const { error } = await this.db.auth.updateUser({ password: senha, data: { trocar_senha: false } }); if (error) throw error; },
+  // senha provisória (definida pela admin)? então o app pede uma nova antes de liberar
+  async precisaTrocarSenha() { const { data: { session } } = await this.db.auth.getSession(); return session?.user?.user_metadata?.trocar_senha === true; },
   async listas() {
     const [o, c] = await Promise.all([
       this.db.from('opcoes').select('*').order('ordem').order('nome'),
@@ -571,7 +575,13 @@ const Demo = {
   },
   async sair() { this.d.sessao = null; this.gravar(); },
   async esqueciSenha() { throw new Error('No modo demonstração não há envio de e-mail.'); },
-  async novaSenha() {},
+  async novaSenha(senha) {
+    const u = this.d.usuarios.find((x) => x.id === this.d.sessao);
+    if (!u) throw new Error('Sessão ausente.');
+    if (u.senha === senha) throw new Error('New password should be different from the old password.');
+    u.senha = senha; u.trocar_senha = false; this.gravar();
+  },
+  async precisaTrocarSenha() { return !!this.d.usuarios.find((x) => x.id === this.d.sessao)?.trocar_senha; },
   async listas() { return { opcoes: this.d.opcoes.slice().sort((a, b) => a.ordem - b.ordem), checklist: this.d.checklist.slice().sort((a, b) => a.ordem - b.ordem) }; },
   async enviarFoto(blob, uid) {
     const path = `${uid}/${novoId()}.jpg`;
@@ -614,10 +624,10 @@ const Demo = {
       if (c.enviar_email) c.senha = 'demo1234';   // demo não manda e-mail
       if (String(c.senha || '').length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
       if (this.d.usuarios.some((x) => x.email === email)) throw new Error('Já existe um usuário com este login.');
-      this.d.usuarios.push({ id: novoId(), nome: c.nome, email, senha: c.senha, papel: c.papel === 'admin' ? 'admin' : 'tecnico', funcao: c.funcao || '', registro: c.registro || '', ativo: true });
+      this.d.usuarios.push({ id: novoId(), nome: c.nome, email, senha: c.senha, papel: c.papel === 'admin' ? 'admin' : 'tecnico', funcao: c.funcao || '', registro: c.registro || '', ativo: true, trocar_senha: !c.enviar_email });
     } else if (!u) throw new Error('Usuário não encontrado.');
     else if (c.acao === 'editar') Object.assign(u, { nome: c.nome, papel: c.papel, funcao: c.funcao, registro: c.registro });
-    else if (c.acao === 'senha') { if (String(c.senha || '').length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.'); u.senha = c.senha; }
+    else if (c.acao === 'senha') { if (String(c.senha || '').length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.'); u.senha = c.senha; u.trocar_senha = true; }
     else if (c.acao === 'bloquear') { if (u.id === this.d.sessao) throw new Error('Você não pode bloquear a si mesma.'); u.ativo = false; }
     else if (c.acao === 'reativar') u.ativo = true;
     else if (c.acao === 'boas_vindas') throw new Error('No modo demonstração não há envio de e-mail.');
@@ -751,6 +761,7 @@ async function fazerLogin(ev, modo) {
     history.replaceState(destino, '');
     pilha = [destino];
     desenhar(destino);
+    if (await api.precisaTrocarSenha()) pedirNovaSenha(true);
   } catch (e) {
     erro.textContent = traduzErro(e); erro.hidden = false;
     btn.disabled = false; btn.textContent = 'Entrar';
@@ -1487,8 +1498,8 @@ function formUsuario(id) {
              <p class="dica">Sem espaços. É o que a pessoa digita para entrar. O CPF pode ir com ou sem pontos. Com e-mail, ela pode receber o convite para criar a própria senha.</p></div>
              <div class="campo" id="u-email-c" hidden><label style="display:flex;gap:8px;align-items:flex-start;font-weight:600"><input type="checkbox" id="u-email" checked onchange="ajustarFormEmail()" style="margin-top:3px">
                <span>Enviar e-mail de boas-vindas<br><small style="font-weight:400;color:var(--suave)">Com o botão “Criar minha senha”: a pessoa escolhe a própria senha.</small></span></label></div>
-             <div class="campo" id="u-senha-c"><label class="req">Senha inicial</label><input type="text" id="u-senha" minlength="8" value="${esc(senhaSugerida())}">
-             <p class="dica">Mínimo 8 caracteres. Anote e passe para o técnico.</p></div>`}
+             <div class="campo" id="u-senha-c"><label class="req">Senha provisória</label><input type="text" id="u-senha" minlength="8" value="${esc(senhaSugerida())}">
+             <p class="dica">Mínimo 8 caracteres. Passe para o técnico: no primeiro acesso ele cria a própria senha.</p></div>`}
       <div class="duas">
         <div class="campo"><label>Função</label><input type="text" id="u-funcao" value="${esc(u?.funcao ?? 'Técnico de Segurança do Trabalho')}"></div>
         <div class="campo"><label>Registro profissional</label><input type="text" id="u-registro" value="${esc(u?.registro)}"></div>
@@ -1534,14 +1545,14 @@ async function salvarUsuario(ev, id) {
     if (id) toast('Usuário atualizado.', 3000, 'ok');
     else if (convite && r.email_enviado) toast(`Usuário criado. E-mail com “Criar minha senha” enviado para ${corpo.login}.`, 9000, 'ok');
     else if (convite) toast(`Usuário criado, mas o e-mail NÃO foi enviado: ${r.email_erro || 'erro'} Use “Redefinir senha” ou tente reenviar.`, 0, 'erro', { texto: 'OK', acao: () => {} });
-    else toast(`Usuário criado. Login: ${loginCurto(paraLogin(corpo.login))} · Senha: ${corpo.senha}`, 12000, 'ok');
+    else toast(`Usuário criado. Login: ${loginCurto(paraLogin(corpo.login))} · Senha provisória: ${corpo.senha} — no primeiro acesso a pessoa cria a própria senha.`, 0, 'ok', { texto: 'OK', acao: () => {} });
     S.admin.usuarios = await api.usuarios(); desenharUsuarios();
   } catch (e) { toast(traduzErro(e), 6000, 'erro'); }
 }
 async function trocarSenhaUsuario(id) {
-  const s = prompt('Nova senha (mínimo 8 caracteres):', senhaSugerida());
+  const s = prompt('Senha provisória (mínimo 8 caracteres). No próximo acesso a pessoa cria a própria senha:', senhaSugerida());
   if (!s) return;
-  try { await api.gerenciar({ acao: 'senha', id, senha: s }); toast('Senha redefinida: ' + s, 10000, 'ok'); }
+  try { await api.gerenciar({ acao: 'senha', id, senha: s }); toast(`Senha provisória: ${s} — passe para a pessoa. No próximo acesso ela cria a própria senha.`, 0, 'ok', { texto: 'OK', acao: () => {} }); }
   catch (e) { toast(traduzErro(e), 6000, 'erro'); }
 }
 async function acaoUsuario(acao, id) {
@@ -1626,20 +1637,34 @@ async function partida() {
   pilha = [inicial];
   desenhar(inicial);
   if (veioDeLink && S.perfil) abrirNovaSenha();
+  else if (S.perfil && await api.precisaTrocarSenha().catch(() => false)) pedirNovaSenha(true);
 }
-function pedirNovaSenha() {
-  $('#camada').innerHTML = `<div class="fundo-modal"><div class="modal"><h2>Crie a sua senha</h2><p style="margin:-6px 0 14px;color:var(--suave)">Escolha uma senha com pelo menos 8 caracteres. Ela será usada para entrar no Vistoria QSMS.</p>
-    <form onsubmit="event.preventDefault();salvarNovaSenha()"><div class="campo"><label>Nova senha (mín. 8)</label><input type="password" id="ns" minlength="8" required></div>
-    <button class="btn bloco">Salvar senha</button></form></div></div>`;
+// provisoria = entrou com a senha passada pela admin: só libera o app depois de criar a própria.
+function pedirNovaSenha(provisoria = false) {
+  const texto = provisoria
+    ? 'Você entrou com uma senha provisória. Crie agora a sua senha, com pelo menos 8 caracteres. Só você vai saber qual é.'
+    : 'Escolha uma senha com pelo menos 8 caracteres. Ela será usada para entrar no Vistoria QSMS.';
+  $('#camada').innerHTML = `<div class="fundo-modal"><div class="modal"><h2>Crie a sua senha</h2><p style="margin:-6px 0 14px;color:var(--suave)">${texto}</p>
+    <form onsubmit="event.preventDefault();salvarNovaSenha()">
+      <div class="campo"><label for="ns">Nova senha (mín. 8)</label><input type="password" id="ns" minlength="8" autocomplete="new-password" required></div>
+      <div class="campo"><label for="ns2">Repita a nova senha</label><input type="password" id="ns2" minlength="8" autocomplete="new-password" required></div>
+      <div class="campo"><label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" onchange="$('#ns').type=$('#ns2').type=this.checked?'text':'password'"> Mostrar senha</label></div>
+      <button class="btn bloco" id="ns-btn">Salvar senha</button></form>
+    ${provisoria ? `<button type="button" class="link" style="margin-top:10px" onclick="fecharModal();sair()">Sair sem trocar</button>` : ''}</div></div>`;
+  setTimeout(() => $('#ns')?.focus(), 50);
 }
 async function salvarNovaSenha() {
+  const s = $('#ns').value;
+  if (s.length < 8) { toast('A senha precisa ter pelo menos 8 caracteres.', 4000, 'erro'); return; }
+  if (s !== $('#ns2').value) { toast('As duas senhas não são iguais. Digite de novo.', 4000, 'erro'); return; }
+  const btn = $('#ns-btn'); btn.disabled = true; btn.textContent = 'Salvando…';
   try {
-    await api.novaSenha($('#ns').value);
+    await api.novaSenha(s);
     fecharModal();
     toast('Senha criada! Use-a nas próximas entradas.', 5000, 'ok');
     if (!S.perfil) { S.perfil = await api.perfilAtual(); if (S.perfil) { await carregarListas(); ir(telaInicial(), {}, true); } }
   }
-  catch (e) { toast(traduzErro(e), 6000, 'erro'); }
+  catch (e) { toast(traduzErro(e), 6000, 'erro'); btn.disabled = false; btn.textContent = 'Salvar senha'; }
 }
 
 // Toque na versão (rodapé): procura versão nova no servidor e atualiza na hora.
