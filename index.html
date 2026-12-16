@@ -276,7 +276,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.3.0';
+const APP_VERSION = 'v1.3.1';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -705,7 +705,6 @@ function topo({ titulo, sub = '', voltarBtn = false, extra = '' }) {
 // ============================================================
 function telaInicio() {
   app().innerHTML = `${faixaDemo()}<div class="inicio">
-    <img class="logo" src="logo.png" alt="Construtora Axial">
     <h1>Vistoria QSMS</h1>
     <p class="sub">Saúde e Segurança do Trabalho nas obras</p>
     <div class="escolha">
@@ -725,7 +724,7 @@ function telaInicio() {
 function telaLogin({ modo = 'tecnico' }) {
   const adm = modo === 'admin';
   app().innerHTML = `${faixaDemo()}<div class="inicio">
-    <img class="logo" src="logo.png" alt="Construtora Axial" style="width:min(220px,60vw)">
+    <h1 style="margin:0 0 4px">Vistoria QSMS</h1>
     <form class="card" style="width:100%;max-width:420px;margin-top:14px" onsubmit="fazerLogin(event,'${modo}')">
       <h2>${ico(adm ? 'escudo' : 'capacete')} Entrar como ${adm ? 'Administrador' : 'Usuário'}</h2>
       <div class="campo"><label for="l-login">${adm ? 'E-mail ou usuário' : 'CPF, usuário ou e-mail'}</label>
@@ -1363,7 +1362,7 @@ function detalheHTML(r, urls, hist) {
   const fotos = r.fotos || [];
   const titulosImp = { dds: 'REGISTRO DE DDS — DIÁLOGO DIÁRIO DE SEGURANÇA', visita: 'RELATÓRIO DE INSPEÇÃO DE CAMPO — SST', ocorrencia: 'COMUNICAÇÃO DE INCIDENTE / ACIDENTE — SST' };
   return `
-  <div class="so-impressao cab-impressao"><img src="logo.png" alt=""><div><b>${titulosImp[r.tipo]}</b><br><small>Saúde e Segurança do Trabalho · Gestão de Prevenção de Riscos na Obra · Nº ${r.numero}</small></div></div>
+  <div class="so-impressao cab-impressao"><div><b>${titulosImp[r.tipo]}</b><br><small>Saúde e Segurança do Trabalho · Gestão de Prevenção de Riscos na Obra · Nº ${r.numero}</small></div></div>
   <div class="det-cab nao-imprimir">
     <h1>${esc(T.nome)} nº ${r.numero}${r.excluido_em ? ' <span class="selo cinza">Na lixeira</span>' : ''}</h1>
     <div class="linha-btns">
@@ -1611,7 +1610,7 @@ async function novoItem(ev, tabela, tipo, campo) {
 // ============================================================
 async function partida() {
   if (!DEMO && !window.supabase) {
-    app().innerHTML = `<div class="inicio"><img class="logo" src="logo.png" alt="Construtora Axial"><div class="alerta vermelho" style="max-width:420px">${ico('ocorrencia')}<span>Não consegui abrir o app (sem internet?). Confira a conexão e toque em <b>Tentar de novo</b>.</span></div><button class="btn" onclick="location.reload()">Tentar de novo</button></div>`;
+    app().innerHTML = `<div class="inicio"><h1>Vistoria QSMS</h1><div class="alerta vermelho" style="max-width:420px">${ico('ocorrencia')}<span>Não consegui abrir o app (sem internet?). Confira a conexão e toque em <b>Tentar de novo</b>.</span></div><button class="btn" onclick="location.reload()">Tentar de novo</button></div>`;
     return;
   }
   // Chegou pelo link "Criar minha senha" / "Esqueci minha senha"?
