@@ -276,7 +276,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.1.1';
+const APP_VERSION = 'v1.2.0';
+const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
 const DOMINIO_USUARIO = 'vistoria-qsms.app';               // igual ao da Edge Function
@@ -345,8 +346,18 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const novoId = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2));
-function paraLogin(u) { u = String(u || '').trim().toLowerCase(); return u.includes('@') ? u : `${u}@${DOMINIO_USUARIO}`; }
-function loginCurto(e) { return String(e || '').replace('@' + DOMINIO_USUARIO, ''); }
+// CPF como login: aceita "859.573.307-44" ou "85957330744" e guarda só os 11 números.
+function normalizarLogin(u) {
+  u = String(u || '').trim().toLowerCase();
+  if (u.includes('@')) return u;
+  const so = u.replace(/[.\-\s]/g, '');
+  return /^\d{11}$/.test(so) ? so : u;
+}
+function paraLogin(u) { u = normalizarLogin(u); return u.includes('@') ? u : `${u}@${DOMINIO_USUARIO}`; }
+function loginCurto(e) {
+  const c = String(e || '').replace('@' + DOMINIO_USUARIO, '');
+  return /^\d{11}$/.test(c) ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : c;
+}
 function iniciais(n) { return String(n || '?').trim().split(/\s+/).filter((p) => /^\p{L}/u.test(p)).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'; }
 
 function toast(msg, ms = 3800, tipo = '', botao = null) {
@@ -690,7 +701,7 @@ function telaInicio() {
     <div class="escolha">
       <button onclick="ir('login',{modo:'tecnico'})">
         <span class="bolha" style="background:#e8f2fa;color:#1B7BB8">${ico('capacete')}</span>
-        <span><b>Usuário</b><small>Técnico de segurança — registrar DDS, visitas e ocorrências</small></span>
+        <span><b>Usuário</b><small>Técnico de segurança — registrar ${DDS_ATIVO ? 'DDS, ' : ''}visitas e ocorrências</small></span>
       </button>
       <button onclick="ir('login',{modo:'admin'})">
         <span class="bolha" style="background:#12324F;color:#fff">${ico('escudo')}</span>
@@ -707,8 +718,8 @@ function telaLogin({ modo = 'tecnico' }) {
     <img class="logo" src="logo.png" alt="Construtora Axial" style="width:min(220px,60vw)">
     <form class="card" style="width:100%;max-width:420px;margin-top:14px" onsubmit="fazerLogin(event,'${modo}')">
       <h2>${ico(adm ? 'escudo' : 'capacete')} Entrar como ${adm ? 'Administrador' : 'Usuário'}</h2>
-      <div class="campo"><label for="l-login">${adm ? 'E-mail ou usuário' : 'Usuário ou e-mail'}</label>
-        <input type="text" id="l-login" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${adm ? 'seu e-mail' : 'ex.: joao.silva'}" required></div>
+      <div class="campo"><label for="l-login">${adm ? 'E-mail ou usuário' : 'CPF, usuário ou e-mail'}</label>
+        <input type="text" id="l-login" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${adm ? 'seu e-mail' : 'seu CPF ou usuário'}" required></div>
       <div class="campo"><label for="l-senha">Senha</label>
         <input type="password" id="l-senha" autocomplete="current-password" required></div>
       <div class="campo"><label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" onchange="$('#l-senha').type=this.checked?'text':'password'"> Mostrar senha</label></div>
@@ -785,7 +796,7 @@ function telaTecnico() {
   <main class="pagina">
     <div class="ola"><h1>Olá, ${esc(nome)}!</h1><p>O que você vai registrar agora?</p></div>
     <div class="acoes">
-      ${['dds', 'visita', 'ocorrencia'].map((t) => `
+      ${['dds', 'visita', 'ocorrencia'].filter((t) => t !== 'dds' || DDS_ATIVO).map((t) => `
         <button class="acao" style="--cor:${TIPOS[t].cor};--cor-bg:${TIPOS[t].bg}" onclick="abrirForm('${t}')">
           <span class="bolha">${ico(t)}</span>
           <span><b>${TIPOS[t].nome}</b><small>${{
@@ -1472,8 +1483,8 @@ function formUsuario(id) {
     <form onsubmit="salvarUsuario(event, ${u ? `'${u.id}'` : 'null'})">
       <div class="campo"><label class="req">Nome completo</label><input type="text" id="u-nome" value="${esc(u?.nome)}" required></div>
       ${u ? `<div class="campo"><label>Login</label><input type="text" value="${esc(loginCurto(u.email))}" disabled></div>`
-          : `<div class="campo"><label class="req">Usuário ou e-mail (login)</label><input type="text" id="u-login" autocapitalize="none" spellcheck="false" placeholder="ex.: joao.silva ou joao@construtoraaxial.com.br" required oninput="ajustarFormEmail()">
-             <p class="dica">Sem espaços. É o que a pessoa digita para entrar. Com e-mail, ela pode receber o convite para criar a própria senha.</p></div>
+          : `<div class="campo"><label class="req">CPF, usuário ou e-mail (login)</label><input type="text" id="u-login" autocapitalize="none" spellcheck="false" placeholder="ex.: 123.456.789-00, joao.silva ou joao@construtoraaxial.com.br" required oninput="ajustarFormEmail()">
+             <p class="dica">Sem espaços. É o que a pessoa digita para entrar. O CPF pode ir com ou sem pontos. Com e-mail, ela pode receber o convite para criar a própria senha.</p></div>
              <div class="campo" id="u-email-c" hidden><label style="display:flex;gap:8px;align-items:flex-start;font-weight:600"><input type="checkbox" id="u-email" checked onchange="ajustarFormEmail()" style="margin-top:3px">
                <span>Enviar e-mail de boas-vindas<br><small style="font-weight:400;color:var(--suave)">Com o botão “Criar minha senha”: a pessoa escolhe a própria senha.</small></span></label></div>
              <div class="campo" id="u-senha-c"><label class="req">Senha inicial</label><input type="text" id="u-senha" minlength="8" value="${esc(senhaSugerida())}">
@@ -1513,7 +1524,7 @@ async function salvarUsuario(ev, id) {
   const convite = !id && emailReal($('#u-login').value) && $('#u-email').checked;
   const corpo = id
     ? { acao: 'editar', id, nome: $('#u-nome').value.trim(), funcao: $('#u-funcao').value.trim(), registro: $('#u-registro').value.trim(), papel: $('#u-papel').value }
-    : { acao: 'criar', nome: $('#u-nome').value.trim(), login: $('#u-login').value.trim(), senha: convite ? '' : $('#u-senha').value, enviar_email: convite,
+    : { acao: 'criar', nome: $('#u-nome').value.trim(), login: normalizarLogin($('#u-login').value), senha: convite ? '' : $('#u-senha').value, enviar_email: convite,
         site: location.origin + location.pathname, funcao: $('#u-funcao').value.trim(), registro: $('#u-registro').value.trim(), papel: $('#u-papel').value };
   if (!id && /\s/.test(corpo.login)) { toast('O usuário não pode ter espaços.', 4000, 'erro'); return; }
   if (!id && !convite && corpo.senha.length < 8) { toast('A senha precisa ter pelo menos 8 caracteres.', 4000, 'erro'); return; }
