@@ -279,7 +279,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.4.1';
+const APP_VERSION = 'v1.4.2';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -842,7 +842,7 @@ function telaForm({ tipo }) {
   <main class="pagina">
     <form id="form" novalidate onsubmit="enviarForm(event)" oninput="S.form.sujo=true" onchange="S.form.sujo=true">
       ${corpoForm(tipo, {})}
-      <div class="alerta azul">${ico('escudo')}<span>A data e a hora do registro são gravadas automaticamente no envio e vão direto para a engenheira de segurança.</span></div>
+      <div class="alerta azul">${ico('escudo')}<span>A data e a hora do registro são gravadas automaticamente no envio e vão direto para a empresa.</span></div>
       <button class="btn bloco" id="btn-enviar" style="min-height:54px;font-size:17px">${ico('ok')} Enviar registro</button>
     </form>
   </main>`;
@@ -920,7 +920,7 @@ function corpoForm(tipo, r) {
           <span class="caixa"><span><b>${esc(c.nome)}</b><small>${esc(c.desc)}</small></span></span></label>`).join('')}
       </div>
       <div id="aviso-cat" class="alerta vermelho" style="margin-top:14px" hidden>${ico('ocorrencia')}
-        <span>Houve lesão: a engenheira será avisada com <b>prioridade</b>. A CAT deve ser emitida até o 1º dia útil seguinte (óbito: imediatamente). Comunique também por telefone.</span></div>
+        <span>Houve lesão: a empresa será avisada com <b>prioridade</b>. A CAT deve ser emitida até o 1º dia útil seguinte (óbito: imediatamente). Comunique também por telefone.</span></div>
     </section>
     <section class="card"><h2>Quando aconteceu?</h2>
       <div class="opcoes-grandes">${Object.entries(MOMENTO).map(([k, v]) => `
@@ -1189,8 +1189,8 @@ function telaSucesso({ tipo, numero, lesao }) {
     <h1>Registro enviado!</h1>
     <p>${esc(TIPOS[tipo]?.nome)}</p>
     <div class="numero">nº ${esc(numero)}</div>
-    <p>A engenheira de segurança já recebeu.</p>
-    ${lesao ? `<div class="alerta vermelho" style="text-align:left">${ico('ocorrencia')}<span>Acidente com lesão: <b>avise a engenheira também por telefone</b> para a emissão da CAT.</span></div>` : ''}
+    <p>A empresa já recebeu.</p>
+    ${lesao ? `<div class="alerta vermelho" style="text-align:left">${ico('ocorrencia')}<span>Acidente com lesão: <b>avise a empresa também por telefone</b> para a emissão da CAT.</span></div>` : ''}
     <button class="btn bloco" style="margin-top:18px" onclick="ir('tecnico',{},true)">Voltar ao início</button>
   </div></main>`;
 }
