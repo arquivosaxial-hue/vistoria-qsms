@@ -279,7 +279,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.4.0';
+const APP_VERSION = 'v1.4.1';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -416,7 +416,7 @@ const blobParaDataURL = (b) => new Promise((ok) => { const r = new FileReader();
 function traduzErro(e) {
   const m = String(e?.message || e || '');
   if (/invalid login credentials/i.test(m)) return 'Usuário ou senha incorretos.';
-  if (/banned|user is banned/i.test(m)) return 'Este acesso está bloqueado. Fale com a engenheira.';
+  if (/banned|user is banned/i.test(m)) return 'Este acesso está bloqueado. Fale com a empresa.';
   if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Sem conexão com a internet. Confira o sinal e tente de novo.';
   if (/different from the old password/i.test(m)) return 'A nova senha precisa ser diferente da senha provisória.';
   if (/password should be at least|weak password/i.test(m)) return 'Senha fraca: use pelo menos 8 caracteres.';
@@ -739,7 +739,7 @@ function telaLogin({ modo = 'tecnico' }) {
       <p id="l-erro" class="alerta vermelho" hidden></p>
       <button class="btn bloco" id="l-btn">Entrar</button>
       <p style="text-align:center;margin:14px 0 0;font-size:14px;color:var(--suave)">
-        ${adm ? `<button type="button" class="link" onclick="esqueciSenha()">Esqueci minha senha</button>` : 'Esqueceu a senha? Fale com a engenheira de segurança.'}
+        ${adm ? `<button type="button" class="link" onclick="esqueciSenha()">Esqueci minha senha</button>` : 'Esqueceu a senha? Fale com a empresa.'}
       </p>
     </form>
     <button class="link" onclick="voltar()">← Voltar</button>
@@ -753,7 +753,7 @@ async function fazerLogin(ev, modo) {
   btn.disabled = true; btn.textContent = 'Entrando…'; erro.hidden = true;
   try {
     const perfil = await api.entrar($('#l-login').value, $('#l-senha').value);
-    if (!perfil || !perfil.ativo) { await api.sair(); throw new Error('Este acesso está bloqueado. Fale com a engenheira.'); }
+    if (!perfil || !perfil.ativo) { await api.sair(); throw new Error('Este acesso está bloqueado. Fale com a empresa.'); }
     if (modo === 'admin' && perfil.papel !== 'admin') {
       await api.sair();
       throw new Error('Este usuário não tem acesso de administrador. Volte e entre como "Usuário".');
