@@ -232,7 +232,7 @@ Deno.serve(async (req) => {
 
     // ---------------------------------------------------------- bloquear
     if (acao === 'bloquear') {
-      if (eu) return erro('Você não pode bloquear a si mesma.');
+      if (eu) return erro('Você não pode inativar a si mesma.');
       const { error } = await adm.auth.admin.updateUserById(id, { ban_duration: BAN_LONGO });
       if (error) return erro(traduzir(error.message));
       await adm.from('perfis').update({ ativo: false }).eq('id', id);
@@ -246,6 +246,22 @@ Deno.serve(async (req) => {
       if (error) return erro(traduzir(error.message));
       await adm.from('perfis').update({ ativo: true, removido_em: null }).eq('id', id);
       await auditar('reativou', id, `${p.nome} <${p.email}>`);
+      return resposta({ ok: true });
+    }
+
+    // ---------------------------------------------------------- excluir
+    // Apaga o login. Os registros feitos pela pessoa continuam (com o nome dela).
+    if (acao === 'excluir') {
+      if (eu) return erro('Você não pode excluir a si mesma.');
+      await auditar('excluiu usuário', id, `${p.nome} <${p.email}>`);
+      const { error } = await adm.auth.admin.deleteUser(id);
+      if (error) {
+        // se o banco não deixar apagar, tira de uso: bloqueia, libera o login e some da lista
+        const livre = `removido-${Date.now()}-${p.email}`;
+        const { error: eB } = await adm.auth.admin.updateUserById(id, { ban_duration: BAN_LONGO, email: livre });
+        if (eB) return erro(traduzir(error.message));
+        await adm.from('perfis').update({ ativo: false, email: livre, removido_em: new Date().toISOString() }).eq('id', id);
+      }
       return resposta({ ok: true });
     }
 

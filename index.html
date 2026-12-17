@@ -217,7 +217,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 .lado-a-lado{display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:start}
 @media (max-width:900px){.lado-a-lado{grid-template-columns:1fr}}
 .historico{font-size:13px;color:var(--suave);margin:0;padding-left:18px}
-.usuario{display:flex;gap:12px;align-items:center;background:#fff;border-radius:12px;padding:12px 14px;box-shadow:var(--sombra);margin-bottom:10px;cursor:pointer;width:100%;border:0;text-align:left}
+.usuario{display:flex;gap:12px;align-items:center;background:transparent;padding:0;cursor:pointer;width:100%;border:0;text-align:left}
+.usuario-item{background:#fff;border-radius:12px;padding:12px 14px;box-shadow:var(--sombra);margin-bottom:10px}
+.usuario-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--borda)}
+.usuario-acoes .btn{flex:1 1 90px;min-height:34px;padding:6px 10px;font-size:13px}
 .avatar{width:42px;height:42px;border-radius:50%;background:var(--azul-bg);color:var(--azul-escuro);display:grid;place-items:center;font-weight:800;flex:none}
 .item-lista{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .item-lista input[type=text]{flex:1}
@@ -276,7 +279,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.3.1';
+const APP_VERSION = 'v1.4.0';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -628,8 +631,9 @@ const Demo = {
     } else if (!u) throw new Error('Usuário não encontrado.');
     else if (c.acao === 'editar') Object.assign(u, { nome: c.nome, papel: c.papel, funcao: c.funcao, registro: c.registro });
     else if (c.acao === 'senha') { if (String(c.senha || '').length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.'); u.senha = c.senha; u.trocar_senha = true; }
-    else if (c.acao === 'bloquear') { if (u.id === this.d.sessao) throw new Error('Você não pode bloquear a si mesma.'); u.ativo = false; }
+    else if (c.acao === 'bloquear') { if (u.id === this.d.sessao) throw new Error('Você não pode inativar a si mesma.'); u.ativo = false; }
     else if (c.acao === 'reativar') u.ativo = true;
+    else if (c.acao === 'excluir') { if (u.id === this.d.sessao) throw new Error('Você não pode excluir a si mesma.'); this.d.usuarios = this.d.usuarios.filter((x) => x !== u); }
     else if (c.acao === 'boas_vindas') throw new Error('No modo demonstração não há envio de e-mail.');
     this.gravar();
     if (c.acao === 'criar' && c.enviar_email) return { ok: true, email_enviado: false, email_erro: 'Modo demonstração: nenhum e-mail é enviado (senha: demo1234).' };
@@ -1476,12 +1480,19 @@ function desenharUsuarios() {
   $('#aba').innerHTML = `
     <div class="det-cab"><h1 style="font-size:20px">Usuários</h1>
       <button class="btn" onclick="formUsuario()">${ico('mais')} Novo usuário</button></div>
-    ${us.map((u) => `<button class="usuario" onclick="formUsuario('${u.id}')" style="${u.ativo ? '' : 'opacity:.55'}">
+    ${us.filter((u) => !u.removido_em).map((u) => { const eu = u.id === S.perfil.id; return `<div class="usuario-item"><button class="usuario" onclick="formUsuario('${u.id}')" style="${u.ativo ? '' : 'opacity:.55'}">
       <span class="avatar">${esc(iniciais(u.nome))}</span>
       <span style="flex:1;min-width:0"><b>${esc(u.nome)}</b><br><small style="color:var(--suave)">${esc(loginCurto(u.email))} · ${esc(u.funcao || (u.papel === 'admin' ? 'Administrador' : 'Técnico'))}</small></span>
       <span class="selo ${u.papel === 'admin' ? 'novo' : 'cinza'}">${u.papel === 'admin' ? 'Admin' : 'Técnico'}</span>
-      ${u.ativo ? '' : '<span class="selo vermelho">Bloqueado</span>'}
-    </button>`).join('')}
+      ${u.ativo ? '' : '<span class="selo vermelho">Inativo</span>'}
+    </button>
+    <div class="usuario-acoes">
+      <button class="btn sec peq" onclick="formUsuario('${u.id}')">${ico('lapis')} Editar</button>
+      ${eu ? '<small style="color:var(--suave);align-self:center">Você</small>' : `${u.ativo
+        ? `<button class="btn sec peq" onclick="acaoUsuario('bloquear','${u.id}')">Inativar</button>`
+        : `<button class="btn verde peq" onclick="acaoUsuario('reativar','${u.id}')">Reativar</button>`}
+      <button class="btn perigo peq" onclick="acaoUsuario('excluir','${u.id}')">${ico('lixo')} Excluir</button>`}
+    </div></div>`; }).join('')}
     ${DEMO ? `<p style="margin-top:20px"><button class="link" onclick="if(confirm('Apagar todos os dados do modo demonstração neste aparelho?'))Demo.apagarTudo()">Apagar dados do modo demonstração</button></p>` : ''}`;
 }
 function fecharModal() { $('#camada').innerHTML = ''; }
@@ -1512,8 +1523,9 @@ function formUsuario(id) {
       <div class="linha-btns">
         <button class="btn sec peq" onclick="trocarSenhaUsuario('${u.id}')">Redefinir senha</button>
         ${u.ativo && emailReal(u.email) ? `<button class="btn sec peq" onclick="acaoUsuario('boas_vindas','${u.id}')">Reenviar e-mail de boas-vindas</button>` : ''}
-        ${eu ? '' : (u.ativo ? `<button class="btn perigo peq" onclick="acaoUsuario('bloquear','${u.id}')">Bloquear acesso</button>`
-                          : `<button class="btn verde peq" onclick="acaoUsuario('reativar','${u.id}')">Reativar acesso</button>`)}
+        ${eu ? '' : (u.ativo ? `<button class="btn sec peq" onclick="acaoUsuario('bloquear','${u.id}')">Inativar</button>`
+                          : `<button class="btn verde peq" onclick="acaoUsuario('reativar','${u.id}')">Reativar</button>`)}
+        ${eu ? '' : `<button class="btn perigo peq" onclick="acaoUsuario('excluir','${u.id}')">Excluir usuário</button>`}
       </div>` : ''}
     <button class="btn sec bloco" style="margin-top:12px" onclick="fecharModal()">Fechar</button>
   </div></div>`;
@@ -1555,13 +1567,14 @@ async function trocarSenhaUsuario(id) {
   catch (e) { toast(traduzErro(e), 6000, 'erro'); }
 }
 async function acaoUsuario(acao, id) {
-  if (acao === 'bloquear' && !confirm('Bloquear este usuário? Ele não consegue mais entrar. Os registros dele continuam guardados.')) return;
   const u = S.admin.usuarios.find((x) => x.id === id);
+  if (acao === 'bloquear' && !confirm(`Inativar ${u?.nome}? A pessoa não consegue mais entrar até você reativar. Os registros dela continuam guardados.`)) return;
+  if (acao === 'excluir' && !confirm(`Excluir ${u?.nome} de vez?\n\nO login é apagado e não dá para desfazer. Os registros que a pessoa já fez continuam no painel, com o nome dela.\n\nSe for só um afastamento, prefira "Inativar".`)) return;
   if (acao === 'boas_vindas' && !confirm(`Enviar para ${u?.email} um e-mail com o botão “Criar minha senha”?`)) return;
   try {
     await api.gerenciar({ acao, id, site: location.origin + location.pathname });
     fecharModal();
-    toast({ bloquear: 'Acesso bloqueado.', reativar: 'Acesso reativado.', boas_vindas: `E-mail enviado para ${u?.email}.` }[acao], 4000, 'ok');
+    toast({ bloquear: 'Usuário inativado.', reativar: 'Usuário reativado.', excluir: 'Usuário excluído.', boas_vindas: `E-mail enviado para ${u?.email}.` }[acao], 4000, 'ok');
     S.admin.usuarios = await api.usuarios(); desenharUsuarios();
   } catch (e) { toast(traduzErro(e), 6000, 'erro'); }
 }
