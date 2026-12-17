@@ -279,7 +279,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.4.2';
+const APP_VERSION = 'v1.4.3';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -1560,11 +1560,41 @@ async function salvarUsuario(ev, id) {
     S.admin.usuarios = await api.usuarios(); desenharUsuarios();
   } catch (e) { toast(traduzErro(e), 6000, 'erro'); }
 }
-async function trocarSenhaUsuario(id) {
-  const s = prompt('Senha provisória (mínimo 8 caracteres). No próximo acesso a pessoa cria a própria senha:', senhaSugerida());
-  if (!s) return;
-  try { await api.gerenciar({ acao: 'senha', id, senha: s }); toast(`Senha provisória: ${s} — passe para a pessoa. No próximo acesso ela cria a própria senha.`, 0, 'ok', { texto: 'OK', acao: () => {} }); }
-  catch (e) { toast(traduzErro(e), 6000, 'erro'); }
+// Redefinir senha: tela do próprio app (sem a janelinha do navegador, que fecha fácil no celular).
+function trocarSenhaUsuario(id) {
+  const u = S.admin.usuarios.find((x) => x.id === id);
+  $('#camada').innerHTML = `<div class="fundo-modal"><div class="modal">
+    <h2>Redefinir senha</h2>
+    <p style="margin:-6px 0 14px;color:var(--suave)">${esc(u?.nome)} · login <b>${esc(loginCurto(u?.email))}</b></p>
+    <form onsubmit="event.preventDefault();salvarSenhaUsuario('${id}')">
+      <div class="campo"><label for="rs" class="req">Senha provisória (mín. 8)</label>
+        <input type="text" id="rs" minlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(senhaSugerida())}" required>
+        <p class="dica">Pode usar a sugerida ou digitar outra. No próximo acesso a pessoa cria a própria senha.</p></div>
+      <button class="btn bloco" id="rs-btn">Salvar senha provisória</button>
+    </form>
+    <button type="button" class="btn sec bloco" style="margin-top:10px" onclick="formUsuario('${id}')">Cancelar</button>
+  </div></div>`;
+}
+async function salvarSenhaUsuario(id) {
+  const u = S.admin.usuarios.find((x) => x.id === id);
+  const s = $('#rs').value.trim();
+  if (s.length < 8) { toast('A senha precisa ter pelo menos 8 caracteres.', 4000, 'erro'); return; }
+  const btn = $('#rs-btn'); btn.disabled = true; btn.textContent = 'Salvando…';
+  try { await api.gerenciar({ acao: 'senha', id, senha: s }); }
+  catch (e) { toast(traduzErro(e), 6000, 'erro'); btn.disabled = false; btn.textContent = 'Salvar senha provisória'; return; }
+  $('#camada').innerHTML = `<div class="fundo-modal"><div class="modal">
+    <h2>✅ Senha salva</h2>
+    <p style="margin:-6px 0 14px;color:var(--suave)">Passe estes dados para ${esc(u?.nome)}. No primeiro acesso o app pede para criar a própria senha.</p>
+    <div class="campo"><label>Login</label><div style="font-size:1.2rem;font-weight:700">${esc(loginCurto(u?.email))}</div></div>
+    <div class="campo"><label>Senha provisória</label><div id="rs-valor" style="font-size:1.4rem;font-weight:700;letter-spacing:.5px;font-family:ui-monospace,monospace">${esc(s)}</div></div>
+    <button type="button" class="btn sec bloco" onclick="copiarAcesso(this)">Copiar login e senha</button>
+    <button type="button" class="btn bloco" style="margin-top:10px" onclick="fecharModal()">Já passei, fechar</button>
+  </div></div>`;
+  S._acesso = `Vistoria QSMS\nSite: ${location.origin}${location.pathname}\nLogin: ${loginCurto(u?.email)}\nSenha provisória: ${s}\nNo primeiro acesso, crie a sua senha.`;
+}
+async function copiarAcesso(btn) {
+  try { await navigator.clipboard.writeText(S._acesso || ''); btn.textContent = 'Copiado! Cole no WhatsApp'; }
+  catch { toast('Não consegui copiar. Anote o login e a senha da tela.', 5000, 'erro'); }
 }
 async function acaoUsuario(acao, id) {
   const u = S.admin.usuarios.find((x) => x.id === id);
