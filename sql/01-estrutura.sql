@@ -62,6 +62,7 @@ create table if not exists public.checklist_itens (
   tipo       text not null default 'Geral' check (tipo in ('EPI','EPC','Geral')),
   ordem      int  not null default 0,
   ativo      boolean not null default true,
+  so_servico uuid references public.opcoes(id) on delete set null,  -- preenchido: só aparece quando este serviço está marcado
   criado_em  timestamptz not null default now()
 );
 
@@ -418,12 +419,13 @@ insert into public.checklist_itens (descricao, tipo, ordem) values
   ('Uso obrigatório de Capacete, Botina de Segurança e Óculos', 'EPI', 1),
   ('Protetor Auditivo em áreas de ruído intenso (>85 dB)', 'EPI', 2),
   ('Uso de Cinto de Segurança tipo Paraquedista para Trabalho em Altura', 'EPI', 3),
-  ('Luvas adequadas para a atividade (Raspa, Nitrílica, Vaqueta)', 'EPI', 4),
-  ('Guarda-corpo, Rodapé e Proteção de Periferia em pavimentos', 'EPC', 5),
-  ('Telas de Proteção, Tapumes e Sinalização de Segurança', 'EPC', 6),
-  ('Aterramento Elétrico, Quadros Protegidos e Fiação Elevada', 'EPC', 7),
-  ('Extintores de Incêndio desobstruídos e com validade em dia', 'EPC', 8),
-  ('Organização, Limpeza e Desobstrução das Vias de Passagem', 'Geral', 9)
+  ('Uso de cinta adequada para movimentação de carga', 'Geral', 4),
+  ('Luvas adequadas para a atividade (Raspa, Nitrílica, Vaqueta)', 'EPI', 5),
+  ('Guarda-corpo, Rodapé e Proteção de Periferia em pavimentos', 'EPC', 6),
+  ('Telas de Proteção, Tapumes e Sinalização de Segurança', 'EPC', 7),
+  ('Aterramento Elétrico, Quadros Protegidos e Fiação Elevada', 'EPC', 8),
+  ('Extintores de Incêndio desobstruídos e com validade em dia', 'EPC', 9),
+  ('Organização, Limpeza e Desobstrução das Vias de Passagem', 'Geral', 10)
 on conflict (descricao) do nothing;
 
 insert into public.opcoes (tipo, nome, ordem) values
@@ -440,17 +442,25 @@ insert into public.opcoes (tipo, nome, ordem) values
   ('tema_dds','Prevenção de incêndio',11),
   ('tema_dds','Comunicação de incidentes e quase-acidentes',12),
   ('servico','Escavação',1),
-  ('servico','Repavimentação / asfalto',2),
-  ('servico','Assentamento de rede (água/esgoto)',3),
-  ('servico','Concretagem',4),
-  ('servico','Alvenaria',5),
-  ('servico','Armação / forma',6),
-  ('servico','Instalações elétricas',7),
-  ('servico','Demolição',8),
-  ('servico','Trabalho em altura',9),
-  ('servico','Içamento de cargas',10),
-  ('servico','Calçada / meio-fio',11)
+  ('servico','Escoramento',2),
+  ('servico','Repavimentação / asfalto',3),
+  ('servico','Assentamento de rede',4),
+  ('servico','Construção de PV',5),
+  ('servico','Caixa Ralo',6),
+  ('servico','Concretagem',7),
+  ('servico','Alvenaria',8),
+  ('servico','Armação / forma',9),
+  ('servico','Instalações elétricas',10),
+  ('servico','Demolição',11),
+  ('servico','Trabalho em altura',12),
+  ('servico','Movimentação de carga',13),
+  ('servico','Calçada / meio-fio',14),
+  ('servico','Ordem e Arrumação de Canteiro',15)
 on conflict (tipo, nome) do nothing;
+
+update public.checklist_itens
+   set so_servico = (select id from public.opcoes where tipo = 'servico' and nome = 'Trabalho em altura')
+ where descricao = 'Uso de Cinto de Segurança tipo Paraquedista para Trabalho em Altura' and so_servico is null;
 
 
 -- ============================================================

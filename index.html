@@ -225,8 +225,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 .usuario-acoes .btn{flex:1 1 90px;min-height:34px;padding:6px 10px;font-size:13px}
 .avatar{width:42px;height:42px;border-radius:50%;background:var(--azul-bg);color:var(--azul-escuro);display:grid;place-items:center;font-weight:800;flex:none}
 .item-lista{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.item-lista input[type=text]{flex:1}
+.item-lista input[type=text]{flex:1;min-width:0}
 .item-lista select{width:100px;flex:none}
+.item-lista select.cond{width:230px}
+@media (max-width:700px){.item-lista.com-cond{flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--borda)}.item-lista select.cond{order:9;width:100%;flex:1 1 100%}}
 .item-lista .liga{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--suave);flex:none}
 .item-lista.inativo input[type=text]{color:#9aa7b3;text-decoration:line-through}
 
@@ -300,7 +302,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.5.3';
+const APP_VERSION = 'v1.6.0';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -546,6 +548,7 @@ const Demo = {
       ['Uso obrigatório de Capacete, Botina de Segurança e Óculos','EPI'],
       ['Protetor Auditivo em áreas de ruído intenso (>85 dB)','EPI'],
       ['Uso de Cinto de Segurança tipo Paraquedista para Trabalho em Altura','EPI'],
+      ['Uso de cinta adequada para movimentação de carga','Geral'],
       ['Luvas adequadas para a atividade (Raspa, Nitrílica, Vaqueta)','EPI'],
       ['Guarda-corpo, Rodapé e Proteção de Periferia em pavimentos','EPC'],
       ['Telas de Proteção, Tapumes e Sinalização de Segurança','EPC'],
@@ -556,9 +559,10 @@ const Demo = {
     const op = (tipo, nomes) => nomes.map((nome, i) => ({ id: novoId(), tipo, nome, ordem: i + 1, ativo: true }));
     const opcoes = [
       ...op('tema_dds', ['Uso correto de EPI','Trabalho em altura (NR-35)','Escavações e valas','Sinalização e isolamento de área','Riscos elétricos (NR-10)','Máquinas e equipamentos (NR-12)','Ordem e limpeza no canteiro','Calor, hidratação e protetor solar','Trânsito e operação próxima a vias','Ergonomia e levantamento de cargas','Prevenção de incêndio','Comunicação de incidentes e quase-acidentes']),
-      ...op('servico', ['Escavação','Repavimentação / asfalto','Assentamento de rede (água/esgoto)','Concretagem','Alvenaria','Armação / forma','Instalações elétricas','Demolição','Trabalho em altura','Içamento de cargas','Calçada / meio-fio']),
+      ...op('servico', ['Escavação','Escoramento','Repavimentação / asfalto','Assentamento de rede','Construção de PV','Caixa Ralo','Concretagem','Alvenaria','Armação / forma','Instalações elétricas','Demolição','Trabalho em altura','Movimentação de carga','Calçada / meio-fio','Ordem e Arrumação de Canteiro']),
       ...op('obra', ['IGUÁ SANEAMENTO','CONSÓRCIO IEA IMBASSAÍ','Repavimentação Iguá — Lote 1','Obra Centro — Rua Principal']),
     ];
+    chk[2].so_servico = opcoes.find((o) => o.nome === 'Trabalho em altura').id;
     const adm = { id: novoId(), nome: 'Engenheira (demo)', email: 'admin@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'admin', funcao: 'Engenheira de Segurança do Trabalho', registro: '', ativo: true };
     const t1 = { id: novoId(), nome: 'Técnico 1 (demo)', email: 'tecnico1@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'tecnico', funcao: 'Vistoria QSMS', registro: '', ativo: true };
     const t2 = { id: novoId(), nome: 'Técnico 2 (demo)', email: 'tecnico2@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'tecnico', funcao: 'Vistoria QSMS', registro: '', ativo: true };
@@ -910,7 +914,9 @@ function corpoForm(tipo, r) {
     const servicos = opcoesDe('servico').map((o) => o.nome);
     const marcados = d.servicos || [];
     const outrosServ = marcados.filter((s) => !servicos.includes(s));
-    const itens = r.id ? (d.checklist || []) : S.listas.checklist.filter((c) => c.ativo).map((c) => ({ descricao: c.descricao, tipo: c.tipo }));
+    const doModelo = S.listas.checklist.filter((c) => c.ativo).map((c) => ({ descricao: c.descricao, tipo: c.tipo, cond: condicaoDe(c) }));
+    // editando: mantém os itens respondidos e deixa prontos os que só aparecem com um serviço ainda não marcado
+    const itens = !r.id ? doModelo : [...(d.checklist || []), ...doModelo.filter((m) => m.cond && !marcados.includes(m.cond) && !(d.checklist || []).some((c) => c.descricao === m.descricao))];
     return local + `
     <section class="card"><h2>${ico('visita')} Serviço</h2>
       <div class="duas">
@@ -918,7 +924,7 @@ function corpoForm(tipo, r) {
         <div class="campo"><label for="f-enc">Encarregado / responsável no local</label><input type="text" id="f-enc" name="encarregado" value="${esc(d.encarregado)}"></div>
       </div>
       <div class="campo"><span class="rotulo req">Qual o serviço?</span>
-        <div class="chips">${servicos.map((s) => `<label class="chip"><input type="checkbox" name="servicos" value="${esc(s)}" ${marcados.includes(s) ? 'checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>
+        <div class="chips">${servicos.map((s) => `<label class="chip"><input type="checkbox" name="servicos" value="${esc(s)}" onchange="atualizarChecklist()" ${marcados.includes(s) ? 'checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>
         <input type="text" name="servico_outro" style="margin-top:8px" placeholder="Outro serviço (opcional)" value="${esc(outrosServ.join(', '))}"></div>
       <div class="campo"><label for="f-trab">Nº de trabalhadores na frente</label>
         <input type="number" id="f-trab" name="trabalhadores" inputmode="numeric" min="0" value="${esc(d.trabalhadores)}" style="max-width:160px"></div>
@@ -986,9 +992,17 @@ function corpoForm(tipo, r) {
       <p class="dica" style="font-size:13px;color:var(--suave)">Local, equipamento, condição insegura. Não é preciso fotografar a lesão.</p></section>`;
 }
 
+// Item do checklist ligado a um serviço só aparece quando esse serviço está marcado.
+function condicaoDe(c) {
+  return (c.so_servico && S.listas.opcoes.find((o) => o.id === c.so_servico && o.tipo === 'servico' && o.ativo)?.nome) || '';
+}
+function atualizarChecklist() {
+  const marcados = $$('[name="servicos"]:checked').map((x) => x.value);
+  $$('#checklist .chk[data-cond]').forEach((el) => { el.hidden = !marcados.includes(el.dataset.cond); });
+}
 function blocoChk(it, i) {
   const s = it.status || '';
-  return `<div class="chk" data-i="${i}" data-s="${s}" data-desc="${esc(it.descricao)}" data-tipo="${esc(it.tipo)}">
+  return `<div class="chk" data-i="${i}" data-s="${s}" data-desc="${esc(it.descricao)}" data-tipo="${esc(it.tipo)}" ${it.cond ? `data-cond="${esc(it.cond)}" hidden` : ''}>
     <div class="chk-top"><span class="tag ${esc(it.tipo)}">${esc(it.tipo)}</span><p>${esc(it.descricao)}</p></div>
     <div class="seg">${['C', 'NC', 'NA'].map((v) => `<button type="button" data-v="${v}" class="${s === v ? 'on' : ''}" onclick="marcarChk(${i},'${v}')">${v}<small>${ST_LEGENDA[v]}</small></button>`).join('')}</div>
     <div class="nc-box" ${s === 'NC' ? '' : 'hidden'}>${camposDesvio(it, false)}</div>
@@ -1112,6 +1126,7 @@ function depoisDeDesenharForm(tipo, r) {
   desenharFotos();
   mostrarGeo();
   if (tipo === 'ocorrencia') atualizarOcorrencia();
+  if (tipo === 'visita') atualizarChecklist();
   if (tipo === 'dds') { const s = $('#f-tema'); if (s) $('#f-tema-outro-c').hidden = s.value !== '__outro'; }
 }
 
@@ -1143,7 +1158,7 @@ function coletarForm() {
 
   if (tipo === 'visita') {
     const lerDesvio = (el) => Object.fromEntries($$('[data-k]', el).map((x) => [x.dataset.k, x.value.trim()]));
-    const checklist = $$('.chk', f).map((el) => {
+    const checklist = $$('.chk:not([hidden])', f).map((el) => {
       const item = { descricao: el.dataset.desc, tipo: el.dataset.tipo, status: el.dataset.s || '' };
       if (!item.status) { el.classList.add('erro-campo'); }
       if (item.status === 'NC') {
@@ -1649,9 +1664,10 @@ async function acaoUsuario(acao, id) {
 function desenharListas() {
   const secao = (titulo, dica, tabela, tipo, itens, campo) => `<section class="card"><h2>${titulo}</h2>
     <p style="margin:-6px 0 12px;font-size:14px;color:var(--suave)">${dica}</p>
-    ${itens.map((it) => `<div class="item-lista ${it.ativo ? '' : 'inativo'}">
+    ${itens.map((it) => `<div class="item-lista ${it.ativo ? '' : 'inativo'} ${tabela === 'checklist_itens' ? 'com-cond' : ''}">
       ${tabela === 'checklist_itens' ? `<select onchange="salvarItem('${tabela}','${it.id}',{tipo:this.value})">${['EPI', 'EPC', 'Geral'].map((t) => `<option ${it.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
       <input type="text" value="${esc(it[campo])}" onchange="salvarItem('${tabela}','${it.id}',{${campo}:this.value.trim()})">
+      ${tabela === 'checklist_itens' ? `<select class="cond" aria-label="Quando este item aparece" onchange="salvarItem('${tabela}','${it.id}',{so_servico:this.value||null})"><option value="">Aparece sempre</option>${opcoesDe('servico').map((o) => `<option value="${o.id}" ${it.so_servico === o.id ? 'selected' : ''}>Só com: ${esc(o.nome)}</option>`).join('')}</select>` : ''}
       <label class="liga"><input type="checkbox" ${it.ativo ? 'checked' : ''} onchange="salvarItem('${tabela}','${it.id}',{ativo:this.checked})"> ativo</label>
     </div>`).join('')}
     <form class="item-lista" style="margin-top:12px" onsubmit="novoItem(event,'${tabela}','${tipo}','${campo}')">
@@ -1660,8 +1676,8 @@ function desenharListas() {
       <button class="btn peq">${ico('mais')}</button>
     </form></section>`;
   $('#aba').innerHTML = `
-    ${secao('Checklist da Visita na Obra', 'Itens de EPI / EPC avaliados como C, NC ou NA. Desmarque "ativo" para tirar do formulário (as visitas antigas não mudam).', 'checklist_itens', '', S.listas.checklist, 'descricao')}
-    <div class="lado-a-lado" style="grid-template-columns:1fr 1fr">
+    ${secao('Checklist da Visita na Obra', 'Itens de EPI / EPC avaliados como C, NC ou NA. Desmarque "ativo" para tirar do formulário (as visitas antigas não mudam). Em "Aparece sempre", dá para ligar o item a um serviço: ele só aparece quando o técnico marca aquele serviço.', 'checklist_itens', '', S.listas.checklist, 'descricao')}
+    <div class="lado-a-lado" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))">
       ${secao('Assuntos de DDS', 'Aparecem na lista do DDS. O técnico também pode digitar outro.', 'opcoes', 'tema_dds', opcoesDe('tema_dds', false), 'nome')}
       ${secao('Serviços', 'Opções do campo "Qual o serviço?" da visita.', 'opcoes', 'servico', opcoesDe('servico', false), 'nome')}
     </div>
