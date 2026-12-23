@@ -102,6 +102,21 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 .chip input{position:absolute;opacity:0;pointer-events:none}
 .chip span{display:inline-block;padding:9px 13px;border-radius:999px;border:1.5px solid var(--borda);background:#fff;cursor:pointer;font-size:14px;user-select:none}
 .chip input:checked+span{background:var(--azul);border-color:var(--azul);color:#fff}
+button.chip{padding:0;border:0;background:none;font:inherit;color:inherit}
+button.chip.on span{background:var(--vermelho);border-color:var(--vermelho);color:#fff}
+.dica-corpo{margin:0 0 10px;font-size:14px;color:var(--suave)}
+.corpo{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:460px;margin:0 auto 14px;border:1px solid var(--borda);border-radius:12px;padding:10px 4px}
+.corpo figure{margin:0;text-align:center}
+.corpo figcaption{font-weight:700;color:var(--navy);font-size:14px;margin-bottom:4px}
+.corpo svg{width:100%;max-height:440px;display:block}
+.corpo path{fill:#c9d6e2;stroke:#fff;stroke-width:1.5}
+.corpo path.on{fill:var(--vermelho)}
+.corpo text{font-size:12px;fill:#5c6873;text-anchor:middle}
+.corpo.clicavel path{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.corpo.clicavel path:focus-visible{outline:none;stroke:var(--azul);stroke-width:3}
+@media (hover:hover){.corpo.clicavel path:not(.on):hover{fill:var(--azul-claro)}}
+.corpo:not(.clicavel){max-width:320px;margin:14px 0 0;break-inside:avoid}
+#partes-sel:not(:empty){margin-bottom:14px}
 .chip input:focus-visible+span{box-shadow:0 0 0 3px rgba(27,123,184,.25)}
 
 .opcoes-grandes{display:grid;gap:10px}
@@ -285,6 +300,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
   .card h2{font-size:12pt;background:#eaf1f7;border-left:4px solid var(--azul);padding:5px 9px;margin:0 0 3mm;break-inside:avoid;break-after:avoid}
   .grade-dados{grid-template-columns:1fr 1fr;gap:2.5mm 6mm}
   .dado{break-inside:avoid}
+  .corpo:not(.clicavel){max-width:72mm;margin-top:3mm;padding:2mm 1mm}
+  .corpo svg{max-height:62mm}
   .quebravel .grade-dados{display:block}
   .quebravel .dado{break-inside:auto;margin-bottom:3mm}
   .quebravel .dado small{break-after:avoid}
@@ -319,7 +336,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.8.0';
+const APP_VERSION = 'v1.9.0';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -378,7 +395,24 @@ const MOMENTO = {
   ontem: 'Ontem',
   antes: 'Há mais de um dia (explicar na descrição)',
 };
-const PARTES = ['Cabeça','Olhos','Face','Pescoço','Ombro / braço','Mão / dedos','Tronco / costas','Perna / joelho','Pé / tornozelo','Várias partes'];
+// Boneco do acidente: [parte, F = feminino / M = masculino, desenho]. Só a metade da esquerda da imagem; a outra é espelhada.
+const CORPO_LADOS = [
+  ['Ombro', 'M', 'M69 71C55 72 47 80 45 94L68 98L71 73Z'], ['Braço', 'M', 'M44 97L67 101L63 127L39 123Z'],
+  ['Cotovelo', 'M', 'M38 126L62 130L59 149L34 145Z'], ['Antebraço', 'M', 'M33 148L58 152L50 187L28 183Z'],
+  ['Mão', 'F', 'M27 186L50 190C52 205 46 219 35 220C22 219 20 200 27 186Z'], ['Coxa', 'F', 'M67 209H98L96 268H71Z'],
+  ['Joelho', 'M', 'M71 271H96L95 293H72Z'], ['Perna', 'F', 'M72 296H95L92 342H76Z'],
+  ['Tornozelo', 'M', 'M76 345H92V363H75Z'], ['Pé', 'M', 'M75 366H93L95 382C95 391 63 391 63 384C64 376 71 372 75 366Z'],
+];
+const CORPO_CENTRO = {
+  frente: [['Cabeça', 'M79 29A21 23 0 0 1 121 29Z'], ['Rosto', 'M79 32H121C121 48 111 59 100 59C89 59 79 48 79 32Z'], ['Pescoço', 'M89 59H111V70H89Z'],
+    ['Tórax', 'M74 73H126L125 129H75Z'], ['Abdome', 'M75 132H125L124 172H76Z'], ['Quadril / virilha', 'M75 175H125L133 206H67Z']],
+  costas: [['Cabeça', 'M79 30A21 24 0 0 1 121 30C121 48 111 57 100 57C89 57 79 48 79 30Z'], ['Nuca', 'M89 59H111V70H89Z'],
+    ['Costas', 'M74 73H126L125 129H75Z'], ['Lombar', 'M75 132H125L124 172H76Z'], ['Nádegas', 'M75 175H125L133 206H67Z']],
+};
+// Partes pequenas demais para o boneco.
+const PARTES_DETALHE = ['Pescoço', 'Nuca', 'Olho direito', 'Olho esquerdo', 'Ouvido direito', 'Ouvido esquerdo', 'Punho direito', 'Punho esquerdo',
+  'Dedos da mão direita', 'Dedos da mão esquerda', 'Dedos do pé direito', 'Dedos do pé esquerdo', 'Corpo todo'];
+const LADOS = ['Direita', 'Esquerda', 'Ambos', 'Não se aplica'];
 const NATUREZA = ['Corte / laceração','Contusão / pancada','Fratura','Entorse / torção','Queimadura','Choque elétrico','Corpo estranho no olho','Intoxicação','Outra'];
 const ATENDIMENTO = ['Primeiros socorros no local','Levado à UPA / hospital','SAMU / Bombeiros acionados','Não precisou de atendimento'];
 const PRAZOS = ['Imediato','Até 24 horas','Até 7 dias','Até 15 dias','Até 30 dias'];
@@ -600,7 +634,7 @@ const Demo = {
       registros: [
         reg(3, 'ocorrencia', t2, 1.5, { obra: 'Repavimentação Iguá — Lote 1', endereco: 'Rua das Acácias, 120 – Centro', dados: {
           classificacao: 'lesao_sem', tipo_acidente: 'tipico', momento: 'agora', acidentado: { nome: 'José da Silva', funcao: 'Servente', vinculo: 'Axial (próprio)' },
-          partes_corpo: ['Mão / dedos'], natureza: 'Corte / laceração', atendimento: 'Primeiros socorros no local',
+          partes_corpo: ['Mão direita'], lado_lesao: 'Direita', natureza: 'Corte / laceração', atendimento: 'Primeiros socorros no local',
           descricao: 'Ao manusear chapa metálica sem luva, o servente cortou o dedo indicador.', causa: 'Não uso de luva de vaqueta.',
           acoes_imediatas: 'Curativo no local; atividade paralisada até entrega de luvas.', testemunhas: 'Encarregado Paulo', dano_material: '' } }),
         reg(2, 'visita', t1, 26, { obra: 'Obra Centro — Rua Principal', endereco: 'Rua Principal, 455 – Centro', dados: {
@@ -996,8 +1030,14 @@ function corpoForm(tipo, r) {
       </div>
       <div class="campo"><span class="rotulo">Vínculo</span>
         <div class="chips">${['Axial (próprio)', 'Terceirizado'].map((v) => `<label class="chip"><input type="radio" name="ac_vinculo" value="${esc(v)}" ${ac.vinculo === v ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div></div>
-      <div class="campo"><span class="rotulo">Parte do corpo atingida</span>
-        <div class="chips">${PARTES.map((v) => `<label class="chip"><input type="checkbox" name="partes_corpo" value="${esc(v)}" ${(d.partes_corpo || []).includes(v) ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div></div>
+      <div class="campo" id="campo-corpo"><span class="rotulo req">Parte do corpo atingida</span>
+        <p class="dica-corpo">Toque no boneco onde foi a lesão. Pode marcar mais de um lugar. <b>Direita e esquerda são as do acidentado.</b></p>
+        ${corpoHTML(d.partes_corpo || [], true)}
+        <div id="partes-sel" aria-live="polite">${partesMarcadasHTML(d.partes_corpo || [])}</div>
+        <span class="rotulo">Mais detalhe</span>
+        <div class="chips">${PARTES_DETALHE.map((v) => `<button type="button" class="chip" data-parte="${esc(v)}" onclick="alternarParte(this.dataset.parte)"><span>${esc(v)}</span></button>`).join('')}</div></div>
+      <div class="campo" id="campo-lado"><span class="rotulo req">Lado da lesão (para a CAT)</span>
+        <div class="chips">${LADOS.map((v) => `<label class="chip"><input type="radio" name="lado_lesao" value="${v}" ${d.lado_lesao === v ? 'checked' : ''} onchange="conferirLado()"><span>${v}</span></label>`).join('')}</div></div>
       <div class="campo"><span class="rotulo">Natureza da lesão</span>
         <div class="chips">${NATUREZA.map((v) => `<label class="chip"><input type="radio" name="natureza" value="${esc(v)}" ${d.natureza === v ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div></div>
       <div class="campo"><span class="rotulo">Atendimento</span>
@@ -1058,6 +1098,63 @@ function marcarChk(i, v) {
   el.classList.remove('erro-campo');
   S.form.sujo = true;
   if (v === 'NC') $('.nc-box textarea', el).focus();
+}
+
+// ---------- boneco: parte do corpo e lado da lesão
+const comLado = (nome, genero, lado) => `${nome} ${lado === 'D' ? 'direit' : 'esquerd'}${genero === 'F' ? 'a' : 'o'}`;
+function corpoHTML(partes, clicavel) {
+  const forma = (nome, d, espelho) => {
+    const on = partes.includes(nome);
+    return `<path d="${d}" ${espelho ? 'transform="translate(200) scale(-1 1)"' : ''} data-parte="${esc(nome)}" class="${on ? 'on' : ''}"
+      ${clicavel ? `role="checkbox" tabindex="0" aria-checked="${on}" aria-label="${esc(nome)}" onclick="alternarParte(this.dataset.parte)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();alternarParte(this.dataset.parte)}"` : ''}><title>${esc(nome)}</title></path>`;
+  };
+  const figura = (vista, titulo) => {
+    // de frente, a direita do acidentado fica à esquerda da imagem; de costas, coincide com a da imagem
+    const [esq, dir] = vista === 'frente' ? ['D', 'E'] : ['E', 'D'];
+    const rotulo = (l) => l === 'D' ? 'Direita' : 'Esquerda';
+    return `<figure><figcaption>${titulo}</figcaption><svg viewBox="12 2 176 390" role="${clicavel ? 'group' : 'img'}" aria-label="${titulo}">
+      ${CORPO_CENTRO[vista].map(([n, d]) => forma(n, d)).join('')}
+      ${CORPO_LADOS.map(([n, g, d]) => forma(comLado(n, g, esq), d) + forma(comLado(n, g, dir), d, true)).join('')}
+      <text x="38" y="52">${rotulo(esq)}</text><text x="162" y="52">${rotulo(dir)}</text></svg></figure>`;
+  };
+  return `<div class="corpo ${clicavel ? 'clicavel' : ''}">${figura('frente', 'Frente')}${figura('costas', 'Costas')}</div>`;
+}
+const temNoBoneco = (partes) => corpoHTML(partes, false).includes('class="on"');
+function partesMarcadasHTML(partes) {
+  return partes.length ? `<span class="rotulo">Marcado (toque para tirar)</span><div class="chips">${partes.map((p) =>
+    `<label class="chip"><input type="checkbox" name="partes_corpo" value="${esc(p)}" checked onchange="alternarParte(this.value)"><span>${esc(p)} ✕</span></label>`).join('')}</div>` : '';
+}
+// O lado que as partes marcadas indicam; vazio quando só há partes do centro do corpo.
+function ladoDasPartes(partes) {
+  const d = partes.some((p) => /direit[ao]$/.test(p)), e = partes.some((p) => /esquerd[ao]$/.test(p));
+  return d && e ? 'Ambos' : d ? 'Direita' : e ? 'Esquerda' : '';
+}
+const partesNaTela = () => $$('#partes-sel [name="partes_corpo"]').map((x) => x.value);
+const marcarLado = (lado) => $$('[name="lado_lesao"]').forEach((x) => { x.checked = x.value === lado; });
+function alternarParte(nome) {
+  const antes = partesNaTela();
+  const partes = antes.includes(nome) ? antes.filter((p) => p !== nome) : [...antes, nome];
+  $('#partes-sel').innerHTML = partesMarcadasHTML(partes);
+  if (S.form) S.form.sujo = true;
+  pintarPartes();
+  const lado = ladoDasPartes(partes);
+  if (lado || ladoDasPartes(antes)) marcarLado(lado);
+}
+function pintarPartes() {
+  const partes = partesNaTela();
+  $$('#campo-corpo [data-parte]').forEach((el) => {
+    const on = partes.includes(el.dataset.parte);
+    el.classList.toggle('on', on);
+    el.setAttribute(el.tagName === 'BUTTON' ? 'aria-pressed' : 'aria-checked', on);
+  });
+}
+// O lado não pode contradizer o boneco (mão direita marcada + lado esquerdo).
+function conferirLado() {
+  const lado = ladoDasPartes(partesNaTela());
+  const atual = $('[name="lado_lesao"]:checked')?.value;
+  if (!lado || atual === lado || atual === 'Ambos') return;
+  marcarLado(lado);
+  toast(`O boneco está marcado como: ${lado}. Para mudar, corrija a parte do corpo.`);
 }
 
 function atualizarOcorrencia() {
@@ -1152,7 +1249,7 @@ function mostrarGeo() {
 function depoisDeDesenharForm(tipo, r) {
   desenharFotos();
   mostrarGeo();
-  if (tipo === 'ocorrencia') atualizarOcorrencia();
+  if (tipo === 'ocorrencia') { atualizarOcorrencia(); pintarPartes(); }
   if (tipo === 'visita') atualizarChecklist();
   if (tipo === 'dds') { const s = $('#f-tema'); if (s) $('#f-tema-outro-c').hidden = s.value !== '__outro'; }
 }
@@ -1211,6 +1308,7 @@ function coletarForm() {
       tipo_acidente: lesao ? marcado('tipo_acidente') : '',
       acidentado: lesao ? { nome: v('ac_nome'), funcao: v('ac_funcao'), vinculo: marcado('ac_vinculo') } : null,
       partes_corpo: lesao ? marcados('partes_corpo') : [],
+      lado_lesao: lesao ? marcado('lado_lesao') : '',
       natureza: lesao ? marcado('natureza') : '',
       atendimento: lesao ? marcado('atendimento') : '',
       dano_material: classificacao === 'sem_lesao' ? v('dano_material') : '',
@@ -1225,6 +1323,10 @@ function coletarForm() {
     exigir(!dados.data_ocorrencia || dados.data_ocorrencia <= hojeISO(), 'A data do acidente não pode ser no futuro.', $('#f-data-oc'));
     exigir(dados.data_ocorrencia !== hojeISO() || !dados.hora_ocorrencia || dados.hora_ocorrencia <= fmtHora(new Date()), 'O horário do acidente não pode ser no futuro.', $('#f-hora-oc'));
     if (lesao) exigir(dados.acidentado.nome, 'Informe o nome do acidentado.', $('#f-acn'));
+    if (lesao && !S.form.editId) {   // registros antigos podem não ter estes dados
+      exigir(dados.partes_corpo.length, 'Marque no boneco a parte do corpo atingida.', $('#campo-corpo .corpo'));
+      exigir(dados.lado_lesao, 'Informe o lado da lesão.', null);
+    }
     exigir(dados.descricao, 'Descreva o ocorrido.', $('#f-desc'));
   }
   return { base, dados, erros };
@@ -1484,7 +1586,7 @@ function detalheHTML(r, urls, hist) {
         ${c.lesao ? `<div class="alerta vermelho" style="margin:12px 0 0">${ico('ocorrencia')}<span>${d.classificacao === 'fatal' ? 'Óbito — CAT e comunicação à autoridade policial <b>imediatas</b>.' : `Prazo da CAT: até <b>${prazoCAT(diaAcidente(r))}</b> (1º dia útil após ${fmtData(diaAcidente(r))}).`}</span></div>` : ''}
       </section>
       ${c.lesao ? `<section class="card"><h2>3. Acidentado</h2><div class="grade-dados">
-        ${dado('Nome', ac.nome)}${dado('Função', ac.funcao)}${dado('Vínculo', ac.vinculo)}${dado('Parte do corpo', (d.partes_corpo || []).join(', '))}${dado('Natureza da lesão', d.natureza)}${dado('Atendimento', d.atendimento)}</div></section>` : ''}
+        ${dado('Nome', ac.nome)}${dado('Função', ac.funcao)}${dado('Vínculo', ac.vinculo)}${dado('Parte do corpo', (d.partes_corpo || []).join(', '))}${dado('Lado da lesão (CAT)', d.lado_lesao)}${dado('Natureza da lesão', d.natureza)}${dado('Atendimento', d.atendimento)}</div>${temNoBoneco(d.partes_corpo || []) ? corpoHTML(d.partes_corpo, false) : ''}</section>` : ''}
       ${d.dano_material ? `<section class="card"><h2>Dano material</h2>${dado('', d.dano_material)}</section>` : ''}
       <section class="card quebravel"><h2>${c.lesao ? '4' : '3'}. Relato</h2><div class="grade-dados" style="grid-template-columns:1fr">
         ${dado('Descrição do ocorrido', d.descricao)}${dado('Causa provável', d.causa)}${dado('Ações imediatas', d.acoes_imediatas)}${dado('Testemunhas', d.testemunhas)}${dado('Observações', d.observacoes)}</div></section>`;
