@@ -244,6 +244,7 @@ button.chip.on span{background:var(--vermelho);border-color:var(--vermelho);colo
 .grade-dash details{margin-top:12px;font-size:14px}
 .grade-dash summary{cursor:pointer;color:var(--azul)}
 .rola{overflow-x:auto;margin-top:8px}@media screen and (max-width:640px){.meses .eixo .so-larga{visibility:hidden}}
+#cx-parte-outro{margin-top:12px}
 .dia-hist{font-size:14px;color:var(--suave);margin:8px 0 -4px}
 #dica{position:fixed;z-index:60;background:var(--navy);color:#fff;border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.45;white-space:pre-line;max-width:260px;pointer-events:none;box-shadow:0 4px 14px rgba(16,40,60,.25)}
 .filtros{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px}
@@ -387,7 +388,7 @@ button.chip.on span{background:var(--vermelho);border-color:var(--vermelho);colo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.10.0';
+const APP_VERSION = 'v1.11.0';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -1106,7 +1107,10 @@ function corpoForm(tipo, r) {
         ${corpoHTML(d.partes_corpo || [], true)}
         <div id="partes-sel" aria-live="polite">${partesMarcadasHTML(d.partes_corpo || [])}</div>
         <span class="rotulo">Mais detalhe</span>
-        <div class="chips">${PARTES_DETALHE.map((v) => `<button type="button" class="chip" data-parte="${esc(v)}" onclick="alternarParte(this.dataset.parte)"><span>${esc(v)}</span></button>`).join('')}</div></div>
+        <div class="chips">${PARTES_DETALHE.map((v) => `<button type="button" class="chip" data-parte="${esc(v)}" onclick="alternarParte(this.dataset.parte)"><span>${esc(v)}</span></button>`).join('')}
+          <button type="button" class="chip ${d.parte_outro ? 'on' : ''}" id="bt-parte-outro" aria-pressed="${!!d.parte_outro}" aria-controls="cx-parte-outro" onclick="alternarOutraParte()"><span>Outro</span></button></div>
+        <div id="cx-parte-outro" ${d.parte_outro ? '' : 'hidden'}><label class="rotulo" for="f-parte-outro">Descreva o local ou o detalhe</label>
+          <input type="text" id="f-parte-outro" name="parte_outro" maxlength="150" value="${esc(d.parte_outro || '')}" placeholder="Ex.: unha do polegar, canela, lado de dentro do joelho"></div></div>
       <div class="campo" id="campo-lado"><span class="rotulo req">Lado da lesão</span>
         <div class="chips">${LADOS.map((v) => `<label class="chip"><input type="radio" name="lado_lesao" value="${v}" ${d.lado_lesao === v ? 'checked' : ''} onchange="conferirLado()"><span>${v}</span></label>`).join('')}</div></div>
       <div class="campo"><span class="rotulo">Natureza da lesão</span>
@@ -1221,6 +1225,15 @@ function alternarParte(nome) {
   const lado = ladoDasPartes(partes);
   if (lado || ladoDasPartes(antes)) marcarLado(lado);
 }
+// "Outro": abre um campo para digitar. Fechar descarta o texto.
+function alternarOutraParte() {
+  const cx = $('#cx-parte-outro'), campo = $('#f-parte-outro'), bt = $('#bt-parte-outro');
+  cx.hidden = !cx.hidden;
+  bt.classList.toggle('on', !cx.hidden);
+  bt.setAttribute('aria-pressed', !cx.hidden);
+  if (cx.hidden) campo.value = ''; else campo.focus();
+  if (S.form) S.form.sujo = true;
+}
 function pintarPartes() {
   const partes = partesNaTela();
   const alvos = $('#campo-corpo .alvos');
@@ -1249,8 +1262,8 @@ function atualizarOcorrencia() {
 }
 
 // ---------- fotos
-// Técnico só fotografa na hora; a administradora também anexa da galeria.
-const podeAnexar = () => S.perfil?.papel === 'admin';
+// Na visita e no DDS o técnico só fotografa na hora; no acidente ele também anexa. A administradora anexa sempre.
+const podeAnexar = () => S.perfil?.papel === 'admin' || S.form?.tipo === 'ocorrencia';
 // No computador o "capture" é ignorado e abriria a escolha de arquivos: lá o técnico não adiciona foto.
 const ehCelular = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function blocoFotos(comLegenda = false) {
@@ -1391,6 +1404,7 @@ function coletarForm() {
       tipo_acidente: lesao ? marcado('tipo_acidente') : '',
       acidentado: lesao ? { nome: v('ac_nome'), funcao: v('ac_funcao'), vinculo: marcado('ac_vinculo') } : null,
       partes_corpo: lesao ? marcados('partes_corpo') : [],
+      parte_outro: lesao ? v('parte_outro') : '',
       lado_lesao: lesao ? marcado('lado_lesao') : '',
       natureza: lesao ? marcado('natureza') : '',
       atendimento: lesao ? marcado('atendimento') : '',
@@ -1406,8 +1420,9 @@ function coletarForm() {
     exigir(!dados.data_ocorrencia || dados.data_ocorrencia <= hojeISO(), 'A data do acidente não pode ser no futuro.', $('#f-data-oc'));
     exigir(dados.data_ocorrencia !== hojeISO() || !dados.hora_ocorrencia || dados.hora_ocorrencia <= fmtHora(new Date()), 'O horário do acidente não pode ser no futuro.', $('#f-hora-oc'));
     if (lesao) exigir(dados.acidentado.nome, 'Informe o nome do acidentado.', $('#f-acn'));
+    if (lesao) exigir($('#cx-parte-outro').hidden || dados.parte_outro, 'Você marcou Outro na parte do corpo: escreva o detalhe.', $('#f-parte-outro'));
     if (lesao && !S.form.editId) {   // registros antigos podem não ter estes dados
-      exigir(dados.partes_corpo.length, 'Marque no boneco a parte do corpo atingida.', $('#campo-corpo .corpo'));
+      exigir(dados.partes_corpo.length || !$('#cx-parte-outro').hidden, 'Marque no boneco a parte do corpo atingida, ou descreva em Outro.', $('#campo-corpo .corpo'));
       exigir(dados.lado_lesao, 'Informe o lado da lesão.', null);
     }
     exigir(dados.descricao, 'Descreva o ocorrido.', $('#f-desc'));
@@ -1661,10 +1676,10 @@ function dadosDash(registros, { periodo, obra }) {
 
   // partes do corpo: cada acidente conta uma vez por parte, mesmo com os dois lados marcados
   const partes = new Map(), alvos = new Map();
-  let semParte = 0;
+  let semParte = 0, soOutro = 0;   // soOutro: nada no boneco, só o texto de "Outro"
   comLesao.forEach((x) => {
     const marcadas = x.r.dados.partes_corpo || [];
-    if (!marcadas.length) semParte++;
+    if (!marcadas.length) { if (x.r.dados.parte_outro) soOutro++; else semParte++; }
     const vistas = new Set();
     marcadas.forEach((p) => {
       const m = p.match(/^(.*) (direit|esquerd)[ao]$/), base = m ? m[1] : p;
@@ -1679,7 +1694,7 @@ function dadosDash(registros, { periodo, obra }) {
   const ultima = daObra.find((x) => x.lesao);
   const nomes = new Map(agrupar(daObra.map((x) => x.r), 'obra').map((g) => [g.chave, g.nome]));
   return {
-    lista, comLesao, meses, cortado, semParte, alvos, ultima,
+    lista, comLesao, meses, cortado, semParte, soOutro, alvos, ultima,
     partes: [...partes.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR')),
     diasSem: ultima ? Math.round((Date.parse(hoje) - Date.parse(ultima.dia)) / 864e5) : null,
     afastamento: lista.filter((x) => ['lesao_com', 'fatal'].includes(x.classe)).length,
@@ -1726,6 +1741,7 @@ function corpoDashHTML(d) {
       <image href="${CORPO_IMG}" x="30" y="6" width="240" height="626"/><g class="alvos">${alvos}</g>
       <text class="lado" x="46" y="80">Direita</text><text class="lado" x="254" y="80">Esquerda</text></svg></div>
     <ul>${d.partes.map((g) => `<li><i style="background:${corRegiao(g.nome)}"></i><div><b>${esc(g.nome)}</b><span>${g.n} (${pct(g.n, total)})</span>${lados(g) ? `<small>${lados(g)}</small>` : ''}</div></li>`).join('')}
+      ${d.soOutro ? `<li><i style="background:#5f6573"></i><div><b>Outro</b><span>${d.soOutro} (${pct(d.soOutro, total)})</span><small>descrito na ficha</small></div></li>` : ''}
       ${d.semParte ? `<li><i style="background:#5f6573"></i><div><b>Não informada</b><span>${d.semParte} (${pct(d.semParte, total)})</span></div></li>` : ''}</ul></div>`;
 }
 
@@ -1844,7 +1860,7 @@ function detalheHTML(r, urls, hist) {
         ${c.lesao ? `<div class="alerta vermelho" style="margin:12px 0 0">${ico('ocorrencia')}<span>${d.classificacao === 'fatal' ? 'Óbito — CAT e comunicação à autoridade policial <b>imediatas</b>.' : `Prazo da CAT: até <b>${prazoCAT(diaAcidente(r))}</b> (1º dia útil após ${fmtData(diaAcidente(r))}).`}</span></div>` : ''}
       </section>
       ${c.lesao ? `<section class="card"><h2>3. Acidentado</h2><div class="grade-dados">
-        ${dado('Nome', ac.nome)}${dado('Função', ac.funcao)}${dado('Vínculo', ac.vinculo)}${dado('Parte do corpo', (d.partes_corpo || []).join(', '))}${dado('Lado da lesão (CAT)', d.lado_lesao)}${dado('Natureza da lesão', d.natureza)}${dado('Atendimento', d.atendimento)}</div>${temNoBoneco(d.partes_corpo || []) ? corpoHTML(d.partes_corpo, false) : ''}</section>` : ''}
+        ${dado('Nome', ac.nome)}${dado('Função', ac.funcao)}${dado('Vínculo', ac.vinculo)}${dado('Parte do corpo', (d.partes_corpo || []).join(', '))}${dado('Outro local / detalhe', d.parte_outro)}${dado('Lado da lesão (CAT)', d.lado_lesao)}${dado('Natureza da lesão', d.natureza)}${dado('Atendimento', d.atendimento)}</div>${temNoBoneco(d.partes_corpo || []) ? corpoHTML(d.partes_corpo, false) : ''}</section>` : ''}
       ${d.dano_material ? `<section class="card"><h2>Dano material</h2>${dado('', d.dano_material)}</section>` : ''}
       <section class="card quebravel"><h2>${c.lesao ? '4' : '3'}. Relato</h2><div class="grade-dados" style="grid-template-columns:1fr">
         ${dado('Descrição do ocorrido', d.descricao)}${dado('Causa provável', d.causa)}${dado('Ações imediatas', d.acoes_imediatas)}${dado('Testemunhas', d.testemunhas)}${dado('Observações', d.observacoes)}</div></section>`;
