@@ -207,6 +207,45 @@ button.chip.on span{background:var(--vermelho);border-color:var(--vermelho);colo
 .kpi small{display:block;color:var(--suave);font-size:13px}
 .kpi b{font-size:28px;color:var(--navy)}
 .kpi.vermelho b{color:var(--vermelho)}
+.filtros-dash{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px}
+.filtros-dash select{flex:1 1 200px;min-width:0}
+.kpi .heroi{font-size:48px;line-height:1.1;display:block}
+.grade-dash{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}
+@media (max-width:820px){.grade-dash{grid-template-columns:minmax(0,1fr)}}
+.sub{margin:-6px 0 12px;color:var(--suave);font-size:14px}
+.corpo-dash{display:flex;gap:16px;align-items:center}
+.corpo-dash .corpo{flex:1 1 55%;max-width:none;margin:0;padding:8px 0;min-width:0}
+.corpo-dash .corpo svg{width:100%;height:auto;max-height:600px}
+.corpo-dash .corpo .alvos{pointer-events:auto}
+.corpo-dash .alvo{cursor:default;outline:none}
+.corpo-dash .alvo:focus-visible circle:first-child{fill-opacity:.45}
+.corpo-dash ul{flex:1 1 45%;list-style:none;margin:0;padding:0;min-width:0}
+.corpo-dash li{display:flex;gap:9px;margin:0 0 12px}
+.corpo-dash li>i{width:13px;height:13px;border-radius:50%;flex:none;margin-top:4px}
+.corpo-dash li b{display:block;color:var(--navy)}
+.corpo-dash li span,.corpo-dash li small{display:block;color:var(--suave);font-size:14px}
+.barra{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:10px;align-items:center;padding:5px 0;font-size:14px;outline:none;border-radius:6px}
+.barra:hover,.barra:focus-visible{background:#f3f7fa}
+.barra .trilho{display:flex;align-items:center;gap:8px;border-left:1px solid var(--borda)}
+.barra .trilho i{height:18px;border-radius:0 4px 4px 0;background:#1b7bb8}
+.barra .trilho b{color:var(--navy)}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--suave);margin-bottom:14px}
+.legenda i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.meses{padding-left:24px}
+.meses .plano{position:relative;height:180px}
+.meses .grade{position:absolute;left:0;right:0;border-top:1px solid #e6ebf0}
+.meses .grade small{position:absolute;left:-24px;top:-8px;width:18px;text-align:right;font-size:12px;color:var(--suave);font-variant-numeric:tabular-nums}
+.meses .colunas{position:absolute;inset:0;display:flex}
+.meses .coluna{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;justify-content:center;outline:none}
+.meses .coluna:hover,.meses .coluna:focus-visible{background:rgba(27,123,184,.08)}
+.meses .pilha{width:62%;max-width:24px;display:flex;flex-direction:column-reverse;gap:2px;border-radius:4px 4px 0 0;overflow:hidden}
+.meses .eixo{display:flex;margin-top:6px}
+.meses .eixo span{flex:1 1 0;min-width:0;font-size:11px;color:var(--suave);display:flex;justify-content:center;white-space:nowrap}
+.grade-dash details{margin-top:12px;font-size:14px}
+.grade-dash summary{cursor:pointer;color:var(--azul)}
+.rola{overflow-x:auto;margin-top:8px}@media screen and (max-width:640px){.meses .eixo .so-larga{visibility:hidden}}
+.dia-hist{font-size:14px;color:var(--suave);margin:8px 0 -4px}
+#dica{position:fixed;z-index:60;background:var(--navy);color:#fff;border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.45;white-space:pre-line;max-width:260px;pointer-events:none;box-shadow:0 4px 14px rgba(16,40,60,.25)}
 .filtros{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px}
 @media (max-width:820px){.filtros{grid-template-columns:1fr 1fr}}
 .filtros>*{min-width:0}
@@ -307,6 +346,13 @@ button.chip.on span{background:var(--vermelho);border-color:var(--vermelho);colo
   .dado{break-inside:avoid}
   .corpo:not(.clicavel){max-width:100mm;margin-top:3mm;padding:2mm 4mm;background:none}
   .corpo:not(.clicavel) svg{width:36mm;height:66mm;max-height:none}
+  .grade-dash{display:block}
+  .kpis{grid-template-columns:repeat(4,1fr);gap:4mm}
+  .kpi{box-shadow:none;border:1px solid #cfd8e0;padding:2mm 3mm}
+  .kpi .heroi{font-size:28px}
+  .corpo-dash .corpo:not(.clicavel){flex:0 0 74mm;max-width:none;border:0;background:none}
+  .corpo-dash .corpo:not(.clicavel) svg{width:62mm;height:129mm;max-height:none}
+  #dica{display:none}
   .quebravel .grade-dados{display:block}
   .quebravel .dado{break-inside:auto;margin-bottom:3mm}
   .quebravel .dado small{break-after:avoid}
@@ -341,7 +387,7 @@ button.chip.on span{background:var(--vermelho);border-color:var(--vermelho);colo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.9.4';
+const APP_VERSION = 'v1.10.0';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -762,7 +808,7 @@ const S = {
   perfil: null,
   listas: { opcoes: [], checklist: [] },
   form: null,          // formulário aberto: {tipo, fotos:[], geo, editId, sujo}
-  admin: { aba: 'registros', registros: [], separar: 'obra', abertos: new Set(), filtros: { tipo: '', obra: '', tecnico: '', periodo: '30', status: '', busca: '', lixeira: false }, usuarios: [] },
+  admin: { aba: 'registros', registros: [], separar: 'obra', abertos: new Set(), dash: { periodo: '12m', obra: '' }, filtros: { tipo: '', obra: '', tecnico: '', periodo: '30', status: '', busca: '', lixeira: false }, usuarios: [] },
 };
 const app = () => $('#app');
 const foraDaLista = (obra) => !!obra && !opcoesDe('obra').some((o) => o.nome === obra);
@@ -1430,13 +1476,14 @@ async function telaAdmin({ aba } = {}) {
   app().innerHTML = `${topo({ titulo: 'Painel QSMS', sub: S.perfil.nome, extra: `<button onclick="ir('tecnico')" title="Registrar como técnico">${ico('capacete')}<span>Registrar</span></button>` })}
   <main class="pagina larga">
     <nav class="abas nao-imprimir">
-      ${[['registros', 'Registros'], ['usuarios', 'Usuários'], ['listas', 'Listas e checklist']].map(([k, n]) => `<button class="${S.admin.aba === k ? 'on' : ''}" onclick="trocarAba('${k}')">${n}</button>`).join('')}
+      ${[['registros', 'Registros'], ['dash', 'Dashboard'], ['usuarios', 'Usuários'], ['listas', 'Listas e checklist']].map(([k, n]) => `<button class="${S.admin.aba === k ? 'on' : ''}" onclick="trocarAba('${k}')">${n}</button>`).join('')}
       <a class="externo" href="${SITE_DTS}" target="_blank" rel="noopener" title="Abre o site de documentos DTS em outra aba">Documentos DTS ↗</a>
     </nav>
     <div id="aba"><div class="carregando" style="min-height:30vh"><div><div class="giro"></div>Carregando…</div></div></div>
   </main>`;
   try {
     if (S.admin.aba === 'registros') { await carregarRegistros(); desenharRegistros(); }
+    if (S.admin.aba === 'dash') { await carregarRegistros(); desenharDash(); }
     if (S.admin.aba === 'usuarios') { S.admin.usuarios = await api.usuarios(); desenharUsuarios(); }
     if (S.admin.aba === 'listas') { await carregarListas(); desenharListas(); }
   } catch (e) { $('#aba').innerHTML = `<div class="alerta vermelho">${esc(traduzErro(e))}</div>`; }
@@ -1558,6 +1605,180 @@ function desenharListaReg() {
 // o clique acontece antes de o grupo abrir ou fechar
 function lembrarGrupo(el) {
   S.admin.abertos[el.parentElement.open ? 'delete' : 'add'](el.dataset.grupo);
+}
+
+// ---------- dashboard de acidentes
+const DASH_PERIODOS = [['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias'], ['12m', 'Últimos 12 meses'], ['ano', 'Este ano'], ['', 'Todo o período']];
+// Ordem e cores fixas: não mudam com o filtro (validadas para daltonismo).
+const DASH_SERIES = [
+  { nome: 'Sem lesão', cor: '#1b7bb8', tem: ['quase', 'sem_lesao'] },
+  { nome: 'Lesão sem afastamento', cor: '#eda100', tem: ['lesao_sem'] },
+  { nome: 'Lesão com afastamento', cor: '#cf3b3b', tem: ['lesao_com'] },
+  { nome: 'Fatal', cor: '#4a3aa7', tem: ['fatal'] },
+];
+// Cor por região do corpo, sempre a mesma.
+const REGIAO_COR = [
+  [/^(Cabeça|Rosto|Pescoço|Nuca|Olho|Ouvido)/, '#1560d4'],
+  [/^(Tórax|Abdome|Quadril|Costas|Lombar|Nádegas|Tronco)/, '#0b7f91'],
+  [/^(Mão|Dedos da mão|Punho)/, '#d9161c'],
+  [/^(Ombro|Braço|Cotovelo|Antebraço)/, '#d9740a'],
+  [/^(Coxa|Joelho|Perna)/, '#1f8a2e'],
+  [/^(Tornozelo|Pé|Dedos do pé)/, '#5b1a9e'],
+];
+const corRegiao = (parte) => REGIAO_COR.find(([re]) => re.test(parte))?.[1] || '#5f6573';
+const diaOcorrencia = (r) => new Date(diaAcidente(r)).toLocaleDateString('en-CA', { timeZone: FUSO });   // aaaa-mm-dd
+const somarDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const somarMeses = (mes, n) => { const [a, m] = mes.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7); };
+const nomeMes = (mes) => { const [a, m] = mes.split('-'); return `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][m - 1]}/${a.slice(2)}`; };
+const pct = (n, total) => total ? `${(100 * n / total).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '0%';
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+function dadosDash(registros, { periodo, obra }) {
+  const hoje = hojeISO();
+  const daObra = registros.filter((r) => r.tipo === 'ocorrencia' && !r.excluido_em && (!obra || chaveObra(r) === obra))
+    .map((r) => ({ r, dia: diaOcorrencia(r), classe: r.dados?.classificacao, lesao: !!ehLesao(r) }))
+    .sort((a, b) => b.dia.localeCompare(a.dia) || b.r.numero - a.r.numero);
+  const inicio = periodo === 'ano' ? `${hoje.slice(0, 4)}-01-01` : periodo === '12m' ? `${somarMeses(hoje.slice(0, 7), -11)}-01`
+    : periodo ? somarDias(hoje, 1 - Number(periodo)) : '';
+  const lista = daObra.filter((x) => x.dia >= inicio);
+  const comLesao = lista.filter((x) => x.lesao);
+  const contar = (itens, nomeDe) => {
+    const m = new Map();
+    itens.forEach((x) => { const n = nomeDe(x); m.set(n, (m.get(n) || 0) + 1); });
+    return [...m].map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR'));
+  };
+
+  // meses, do início do período (ou da 1ª ocorrência) até hoje; no máximo 24
+  const mesHoje = hoje.slice(0, 7);
+  let mes = (inicio || lista.at(-1)?.dia || hoje).slice(0, 7);
+  const cortado = mes < somarMeses(mesHoje, -23);
+  if (cortado) mes = somarMeses(mesHoje, -23);
+  const meses = [];
+  for (; mes <= mesHoje; mes = somarMeses(mes, 1)) {
+    const doMes = lista.filter((x) => x.dia.startsWith(mes));
+    meses.push({ mes, total: doMes.length, series: DASH_SERIES.map((s) => doMes.filter((x) => s.tem.includes(x.classe)).length) });
+  }
+
+  // partes do corpo: cada acidente conta uma vez por parte, mesmo com os dois lados marcados
+  const partes = new Map(), alvos = new Map();
+  let semParte = 0;
+  comLesao.forEach((x) => {
+    const marcadas = x.r.dados.partes_corpo || [];
+    if (!marcadas.length) semParte++;
+    const vistas = new Set();
+    marcadas.forEach((p) => {
+      const m = p.match(/^(.*) (direit|esquerd)[ao]$/), base = m ? m[1] : p;
+      if (!partes.has(base)) partes.set(base, { nome: base, n: 0, d: 0, e: 0 });
+      const g = partes.get(base);
+      if (!vistas.has(base)) { vistas.add(base); g.n++; }
+      if (m) g[m[2] === 'direit' ? 'd' : 'e']++;
+      if (posicaoAlvo(p)) alvos.set(p, (alvos.get(p) || 0) + 1);
+    });
+  });
+
+  const ultima = daObra.find((x) => x.lesao);
+  const nomes = new Map(agrupar(daObra.map((x) => x.r), 'obra').map((g) => [g.chave, g.nome]));
+  return {
+    lista, comLesao, meses, cortado, semParte, alvos, ultima,
+    partes: [...partes.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR')),
+    diasSem: ultima ? Math.round((Date.parse(hoje) - Date.parse(ultima.dia)) / 864e5) : null,
+    afastamento: lista.filter((x) => ['lesao_com', 'fatal'].includes(x.classe)).length,
+    fatais: lista.filter((x) => x.classe === 'fatal').length,
+    tipos: Object.entries(CLASSIF).map(([k, c]) => ({ nome: c.nome, n: lista.filter((x) => x.classe === k).length })),
+    obras: contar(lista, (x) => nomes.get(chaveObra(x.r)) || 'Sem obra informada'),
+    naturezas: contar(comLesao, (x) => x.r.dados.natureza || 'Não informada'),
+  };
+}
+
+function barrasHTML(itens, total, max = 8) {
+  const visiveis = itens.length > max ? [...itens.slice(0, max - 1), { nome: 'Outras', n: itens.slice(max - 1).reduce((t, i) => t + i.n, 0) }] : itens;
+  const maior = Math.max(1, ...visiveis.map((i) => i.n));
+  return `<div class="barras">${visiveis.map((i) => `<div class="barra" tabindex="0" data-dica="${esc(`${i.nome}\n${i.n} de ${total} (${pct(i.n, total)})`)}">
+    <span class="nome">${esc(i.nome)}</span><span class="trilho"><i style="width:calc((100% - 38px) * ${(i.n / maior).toFixed(4)})"></i><b>${i.n}</b></span></div>`).join('')}</div>`;
+}
+
+function mesesHTML(meses) {
+  const maior = Math.max(...meses.map((m) => m.total), 1);
+  const passo = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((p) => maior / p <= 4) || 1000;
+  const topoEixo = Math.ceil(maior / passo) * passo;
+  const marcas = Array.from({ length: topoEixo / passo + 1 }, (_, i) => i * passo);
+  const acada = Math.ceil(meses.length / 12), acadaCel = acada * Math.ceil(meses.length / acada / 5);
+  return `<div class="legenda">${DASH_SERIES.map((s) => `<span><i style="background:${s.cor}"></i>${s.nome}</span>`).join('')}</div>
+    <div class="meses"><div class="plano">
+      ${marcas.map((m) => `<div class="grade" style="bottom:${100 * m / topoEixo}%"><small>${m}</small></div>`).join('')}
+      <div class="colunas">${meses.map((m) => `<div class="coluna" tabindex="0" data-dica="${esc([`${nomeMes(m.mes)}: ${plural(m.total, 'ocorrência', 'ocorrências')}`, ...DASH_SERIES.map((s, i) => m.series[i] ? `${s.nome}: ${m.series[i]}` : '').filter(Boolean)].join('\n'))}">
+        <div class="pilha" style="height:${100 * m.total / topoEixo}%">${m.series.map((n, i) => n ? `<i style="flex:${n} 0 0;background:${DASH_SERIES[i].cor}"></i>` : '').join('')}</div></div>`).join('')}</div>
+    </div><div class="eixo">${meses.map((m, i) => `<span${(meses.length - 1 - i) % acadaCel ? ' class="so-larga"' : ''}>${(meses.length - 1 - i) % acada && (meses.length - 1 - i) % acadaCel ? '' : nomeMes(m.mes)}</span>`).join('')}</div></div>
+    <details class="nao-imprimir"><summary>Ver em tabela</summary><div class="rola"><table class="tabela"><thead><tr><th>Mês</th>${DASH_SERIES.map((s) => `<th>${s.nome}</th>`).join('')}<th>Total</th></tr></thead>
+      <tbody>${meses.map((m) => `<tr><td>${nomeMes(m.mes)}</td>${m.series.map((n) => `<td>${n}</td>`).join('')}<td><b>${m.total}</b></td></tr>`).join('')}</tbody></table></div></details>`;
+}
+
+function corpoDashHTML(d) {
+  const total = d.comLesao.length;
+  const maior = Math.max(1, ...d.alvos.values());
+  const alvos = [...d.alvos].sort((a, b) => b[1] - a[1]).map(([p, n]) => {
+    const [x, y] = posicaoAlvo(p), cor = corRegiao(p), raio = 9 + 5 * (n / maior);
+    return `<g class="alvo" tabindex="0" transform="translate(${x} ${y})" data-dica="${esc(`${p}\n${n} de ${total} (${pct(n, total)})`)}"><circle r="${raio + 7}" fill="${cor}" fill-opacity=".18"/>
+      <circle r="${raio + 4.5}" fill="none" stroke="${cor}" stroke-width="2"/><circle r="${raio}" fill="${cor}"/><text y="4.3">${n}</text></g>`;
+  }).join('');
+  const lados = (g) => [g.d && `direita ${g.d}`, g.e && `esquerda ${g.e}`].filter(Boolean).join(' · ');
+  return `<div class="corpo-dash"><div class="corpo"><svg viewBox="0 6 300 626" role="img" aria-label="Acidentes por parte do corpo, visto de frente">
+      <image href="${CORPO_IMG}" x="30" y="6" width="240" height="626"/><g class="alvos">${alvos}</g>
+      <text class="lado" x="46" y="80">Direita</text><text class="lado" x="254" y="80">Esquerda</text></svg></div>
+    <ul>${d.partes.map((g) => `<li><i style="background:${corRegiao(g.nome)}"></i><div><b>${esc(g.nome)}</b><span>${g.n} (${pct(g.n, total)})</span>${lados(g) ? `<small>${lados(g)}</small>` : ''}</div></li>`).join('')}
+      ${d.semParte ? `<li><i style="background:#5f6573"></i><div><b>Não informada</b><span>${d.semParte} (${pct(d.semParte, total)})</span></div></li>` : ''}</ul></div>`;
+}
+
+function desenharDash() {
+  const f = S.admin.dash;
+  const obras = agrupar(S.admin.registros.filter((r) => r.tipo === 'ocorrencia' && !r.excluido_em), 'obra');
+  if (f.obra && !obras.some((o) => o.chave === f.obra)) f.obra = '';
+  const d = dadosDash(S.admin.registros, f);
+  const nomePeriodo = DASH_PERIODOS.find(([k]) => k === f.periodo)[1];
+  const nomeObra = obras.find((o) => o.chave === f.obra)?.nome || 'Todas as obras';
+  const nada = (t) => `<p class="vazio">${t}</p>`;
+  $('#aba').innerHTML = `
+    <div class="so-impressao cab-impressao"><div><b>PAINEL DE ACIDENTES — SST</b><br><small>${esc(nomePeriodo)} · ${esc(nomeObra)} · emitido em ${fmtDataHora(new Date())}</small></div></div>
+    <div class="card filtros-dash nao-imprimir">
+      <select aria-label="Período" onchange="S.admin.dash.periodo=this.value;desenharDash()">${DASH_PERIODOS.map(([k, n]) => `<option value="${k}" ${f.periodo === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <select aria-label="Obra" onchange="S.admin.dash.obra=this.value;desenharDash()"><option value="">Todas as obras</option>${obras.map((o) => `<option value="${esc(o.chave)}" ${f.obra === o.chave ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>
+      <button class="btn sec peq" onclick="imprimir()">${ico('imprimir')} PDF / Imprimir</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><small>Dias sem acidente com lesão</small><b class="heroi">${d.diasSem ?? '—'}</b><small>${d.ultima ? `último em ${d.ultima.dia.split('-').reverse().join('/')}` : 'nenhum registrado'}</small></div>
+      <div class="kpi"><small>Ocorrências no período</small><b>${d.lista.length}</b></div>
+      <div class="kpi"><small>Acidentes com lesão</small><b>${d.comLesao.length}</b></div>
+      <div class="kpi"><small>Com afastamento ou óbito</small><b>${d.afastamento}</b>${d.fatais ? `<small>${plural(d.fatais, 'óbito', 'óbitos')}</small>` : ''}</div>
+    </div>
+    ${!d.lista.length ? `<div class="card">${nada('Nenhuma ocorrência neste período e nesta obra.')}</div>` : `<div class="grade-dash">
+      <section class="card"><h2>Acidentes por parte do corpo</h2>${d.comLesao.length ? `<p class="sub">${plural(d.comLesao.length, 'acidente', 'acidentes')} com lesão. Um acidente pode ter mais de uma parte atingida.</p>${corpoDashHTML(d)}` : nada('Nenhum acidente com lesão neste período.')}</section>
+      <div>
+        <section class="card"><h2>Ocorrências por mês</h2>${d.cortado ? '<p class="sub">Últimos 24 meses.</p>' : ''}${mesesHTML(d.meses)}</section>
+        <section class="card"><h2>Por tipo de ocorrência</h2>${barrasHTML(d.tipos, d.lista.length)}</section>
+      </div>
+      <section class="card"><h2>Por obra</h2>${barrasHTML(d.obras, d.lista.length)}</section>
+      <section class="card"><h2>Natureza da lesão</h2>${d.comLesao.length ? barrasHTML(d.naturezas, d.comLesao.length, 9) : nada('Nenhum acidente com lesão neste período.')}</section>
+    </div>
+    <section class="card nao-imprimir"><h2>Histórico</h2>${d.lista.length > 15 ? `<p class="sub">Os 15 mais recentes de ${d.lista.length}. Os outros estão na aba Registros.</p>` : ''}
+      <div class="lista-reg">${d.lista.slice(0, 15).map((x) => `<div class="dia-hist">Aconteceu em <b>${x.dia.split('-').reverse().join('/')}</b></div>${linhaReg(x.r)}`).join('')}</div></section>`}
+    <div id="dica" role="status" hidden></div>`;
+  ligarDicas($('#aba'));
+}
+// Balão com o valor: ao passar o mouse, focar pelo teclado ou tocar.
+function ligarDicas(area) {
+  const dica = $('#dica');
+  const mostrar = (ev) => {
+    const el = ev.target.closest?.('[data-dica]');
+    if (!el) { dica.hidden = true; return; }
+    dica.textContent = el.dataset.dica;
+    dica.hidden = false;
+    const a = el.getBoundingClientRect(), b = dica.getBoundingClientRect();
+    dica.style.left = `${Math.max(8, Math.min(innerWidth - b.width - 8, a.left + a.width / 2 - b.width / 2))}px`;
+    dica.style.top = `${a.top - b.height - 8 > 70 ? a.top - b.height - 8 : a.bottom + 8}px`;
+  };
+  area.onmouseover = area.onclick = mostrar;
+  $$('[data-dica]', area).forEach((el) => { el.onfocus = mostrar; el.onblur = () => { dica.hidden = true; }; });
+  area.onmouseleave = window.onscroll = () => { dica.hidden = true; };
 }
 
 function exportarCSV() {
