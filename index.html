@@ -388,7 +388,7 @@ button.chip.on span{background:var(--vermelho);border-color:var(--vermelho);colo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.11.0';
+const APP_VERSION = 'v1.11.1';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -531,6 +531,8 @@ function fmtData(iso) { return new Date(iso).toLocaleDateString('pt-BR', { timeZ
 function fmtHora(iso) { return new Date(iso).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }); }
 const hojeISO = () => new Date().toLocaleDateString('en-CA', { timeZone: FUSO });   // aaaa-mm-dd
 // Dia do acidente informado pelo técnico; nos registros antigos, o dia do envio.
+// Histórico importado de planilha: na lista e nos períodos vale a data do acidente, não a da importação.
+const dataLista = (r) => r.dados?.importado ? diaAcidente(r) : r.criado_em;
 const diaAcidente = (r) => r.dados?.data_ocorrencia ? `${r.dados.data_ocorrencia}T12:00:00-03:00` : r.criado_em;
 // Prazo da CAT (Lei 8.213/91, art. 22): até o 1º dia útil seguinte; óbito = imediato.
 function prazoCAT(iso) {
@@ -1177,7 +1179,9 @@ function marcarChk(i, v) {
 
 // ---------- boneco: parte do corpo e lado da lesão
 const comLado = (nome, genero, lado) => `${nome} ${lado === 'D' ? 'direit' : 'esquerd'}${genero === 'F' ? 'a' : 'o'}`;
+const DOIS_LADOS = ['Ombro', 'Braço', 'Cotovelo', 'Antebraço', 'Punho', 'Mão', 'Coxa', 'Joelho', 'Perna', 'Tornozelo', 'Pé', 'Olho', 'Ouvido', 'Dedos da mão', 'Dedos do pé'];
 function posicaoAlvo(parte) {
+  if (DOIS_LADOS.includes(parte)) return null;   // sem o lado, não dá para apontar no boneco
   const m = parte.match(/^(.*) (direit|esquerd)[ao]$/);
   const p = ALVO[m ? m[1] : parte];
   return p && (m?.[2] === 'esquerd' ? [300 - p[0], p[1]] : p);
@@ -1398,7 +1402,9 @@ function coletarForm() {
   if (tipo === 'ocorrencia') {
     const classificacao = marcado('classificacao');
     const lesao = !!CLASSIF[classificacao]?.lesao;
+    const antigo = S.form.editId ? S.admin.registros.find((x) => x.id === S.form.editId)?.dados || {} : {};
     dados = {
+      ...(antigo.importado ? { importado: antigo.importado, cat_aberta: antigo.cat_aberta } : {}),
       classificacao, frente: v('frente'), data_ocorrencia: v('data_ocorrencia'), hora_ocorrencia: v('hora_ocorrencia'),
       ...(v('momento') ? { momento: v('momento') } : {}),   // só em registros antigos
       tipo_acidente: lesao ? marcado('tipo_acidente') : '',
@@ -1412,14 +1418,14 @@ function coletarForm() {
       descricao: v('descricao'), causa: v('causa'), acoes_imediatas: v('acoes_imediatas'), testemunhas: v('testemunhas'), observacoes: v('observacoes'),
     };
     exigir(classificacao, 'Escolha o que aconteceu (tipo de ocorrência).', null);
-    if (!dados.momento) {
+    if (!dados.momento && !dados.importado) {
       exigir(dados.frente, 'Informe a frente.', $('#f-frente'));
       exigir(dados.data_ocorrencia, 'Informe a data do acidente.', $('#f-data-oc'));
       exigir(dados.hora_ocorrencia, 'Informe o horário do acidente.', $('#f-hora-oc'));
     }
     exigir(!dados.data_ocorrencia || dados.data_ocorrencia <= hojeISO(), 'A data do acidente não pode ser no futuro.', $('#f-data-oc'));
     exigir(dados.data_ocorrencia !== hojeISO() || !dados.hora_ocorrencia || dados.hora_ocorrencia <= fmtHora(new Date()), 'O horário do acidente não pode ser no futuro.', $('#f-hora-oc'));
-    if (lesao) exigir(dados.acidentado.nome, 'Informe o nome do acidentado.', $('#f-acn'));
+    if (lesao && !dados.importado) exigir(dados.acidentado.nome, 'Informe o nome do acidentado.', $('#f-acn'));
     if (lesao) exigir($('#cx-parte-outro').hidden || dados.parte_outro, 'Você marcou Outro na parte do corpo: escreva o detalhe.', $('#f-parte-outro'));
     if (lesao && !S.form.editId) {   // registros antigos podem não ter estes dados
       exigir(dados.partes_corpo.length || !$('#cx-parte-outro').hidden, 'Marque no boneco a parte do corpo atingida, ou descreva em Outro.', $('#campo-corpo .corpo'));
@@ -1483,7 +1489,7 @@ function telaSucesso({ tipo, numero, lesao }) {
 //  ADMINISTRADOR
 // ============================================================
 async function carregarRegistros() {
-  S.admin.registros = await api.registros();
+  S.admin.registros = (await api.registros()).sort((a, b) => new Date(dataLista(b)) - new Date(dataLista(a)));
 }
 
 async function telaAdmin({ aba } = {}) {
@@ -1535,17 +1541,17 @@ function filtrarRegistros() {
     (f.lixeira ? r.excluido_em : !r.excluido_em)
     && (!f.tipo || r.tipo === f.tipo)
     && (!f.obra || chaveObra(r) === f.obra)
-    && (!f.tecnico || r.autor_id === f.tecnico)
+    && (!f.tecnico || chaveAutor(r) === f.tecnico)
     && (!f.status || r.status === f.status)
-    && (!limite || new Date(r.criado_em).getTime() >= limite)
+    && (!limite || new Date(dataLista(r)).getTime() >= limite)
     && (!busca || `${r.numero} ${r.obra} ${r.endereco} ${r.autor_nome} ${resumoReg(r)}`.toLowerCase().includes(busca)));
 }
 
 function desenharRegistros() {
   const todos = S.admin.registros.filter((r) => !r.excluido_em);
-  const mes = todos.filter((r) => Date.now() - new Date(r.criado_em) < 30 * 864e5);
+  const mes = todos.filter((r) => Date.now() - new Date(dataLista(r)) < 30 * 864e5);
   const urgentes = todos.filter((r) => ehLesao(r) && r.status !== 'concluido');
-  const tecnicos = [...new Map(S.admin.registros.map((r) => [r.autor_id, r.autor_nome])).entries()];
+  const tecnicos = [...new Map(S.admin.registros.map((r) => [chaveAutor(r), r.autor_nome])).entries()];
   const obras = agrupar(S.admin.registros, 'obra');
   const f = S.admin.filtros;
   $('#aba').innerHTML = `
@@ -1593,7 +1599,7 @@ function linhaReg(r) {
     <span class="meio"><b>${esc(T.nome)} nº ${r.numero} · ${esc(r.obra)}</b>
       <small>${esc(resumoReg(r))}</small>
       <small>${esc(r.autor_nome)}${r.endereco ? ' · ' + esc(r.endereco) : ''}</small></span>
-    <span class="lado">${fmtData(r.criado_em)}<br><b>${fmtHora(r.criado_em)}</b><br>
+    <span class="lado">${fmtData(dataLista(r))}<br><b>${r.dados?.importado ? 'Importado' : fmtHora(r.criado_em)}</b><br>
       ${nc ? `<span class="selo vermelho">${nc} NC</span> ` : ''}<span class="selo ${r.status}">${STATUS[r.status]}</span></span>
   </button>`;
 }
@@ -1644,7 +1650,7 @@ const corRegiao = (parte) => REGIAO_COR.find(([re]) => re.test(parte))?.[1] || '
 const diaOcorrencia = (r) => new Date(diaAcidente(r)).toLocaleDateString('en-CA', { timeZone: FUSO });   // aaaa-mm-dd
 const somarDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const somarMeses = (mes, n) => { const [a, m] = mes.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7); };
-const nomeMes = (mes) => { const [a, m] = mes.split('-'); return `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][m - 1]}/${a.slice(2)}`; };
+const nomeMes = (mes) => { if (mes.length === 4) return mes; const [a, m] = mes.split('-'); return `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][m - 1]}/${a.slice(2)}`; };
 const pct = (n, total) => total ? `${(100 * n / total).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '0%';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
@@ -1663,13 +1669,14 @@ function dadosDash(registros, { periodo, obra }) {
     return [...m].map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR'));
   };
 
-  // meses, do início do período (ou da 1ª ocorrência) até hoje; no máximo 24
+  // meses, do início do período (ou da 1ª ocorrência) até hoje; acima de 24 meses, agrupa por ano
   const mesHoje = hoje.slice(0, 7);
   let mes = (inicio || lista.at(-1)?.dia || hoje).slice(0, 7);
-  const cortado = mes < somarMeses(mesHoje, -23);
-  if (cortado) mes = somarMeses(mesHoje, -23);
+  const porAno = mes < somarMeses(mesHoje, -23);
   const meses = [];
-  for (; mes <= mesHoje; mes = somarMeses(mes, 1)) {
+  const fim = porAno ? mesHoje.slice(0, 4) : mesHoje;
+  if (porAno) mes = mes.slice(0, 4);
+  for (; mes <= fim; mes = porAno ? String(Number(mes) + 1) : somarMeses(mes, 1)) {
     const doMes = lista.filter((x) => x.dia.startsWith(mes));
     meses.push({ mes, total: doMes.length, series: DASH_SERIES.map((s) => doMes.filter((x) => s.tem.includes(x.classe)).length) });
   }
@@ -1683,10 +1690,10 @@ function dadosDash(registros, { periodo, obra }) {
     const vistas = new Set();
     marcadas.forEach((p) => {
       const m = p.match(/^(.*) (direit|esquerd)[ao]$/), base = m ? m[1] : p;
-      if (!partes.has(base)) partes.set(base, { nome: base, n: 0, d: 0, e: 0 });
+      if (!partes.has(base)) partes.set(base, { nome: base, n: 0, d: 0, e: 0, s: 0 });
       const g = partes.get(base);
       if (!vistas.has(base)) { vistas.add(base); g.n++; }
-      if (m) g[m[2] === 'direit' ? 'd' : 'e']++;
+      if (m) g[m[2] === 'direit' ? 'd' : 'e']++; else if (DOIS_LADOS.includes(p)) g.s++;
       if (posicaoAlvo(p)) alvos.set(p, (alvos.get(p) || 0) + 1);
     });
   });
@@ -1694,7 +1701,7 @@ function dadosDash(registros, { periodo, obra }) {
   const ultima = daObra.find((x) => x.lesao);
   const nomes = new Map(agrupar(daObra.map((x) => x.r), 'obra').map((g) => [g.chave, g.nome]));
   return {
-    lista, comLesao, meses, cortado, semParte, soOutro, alvos, ultima,
+    lista, comLesao, meses, porAno, semParte, soOutro, alvos, ultima,
     partes: [...partes.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR')),
     diasSem: ultima ? Math.round((Date.parse(hoje) - Date.parse(ultima.dia)) / 864e5) : null,
     afastamento: lista.filter((x) => ['lesao_com', 'fatal'].includes(x.classe)).length,
@@ -1724,7 +1731,7 @@ function mesesHTML(meses) {
       <div class="colunas">${meses.map((m) => `<div class="coluna" tabindex="0" data-dica="${esc([`${nomeMes(m.mes)}: ${plural(m.total, 'ocorrência', 'ocorrências')}`, ...DASH_SERIES.map((s, i) => m.series[i] ? `${s.nome}: ${m.series[i]}` : '').filter(Boolean)].join('\n'))}">
         <div class="pilha" style="height:${100 * m.total / topoEixo}%">${m.series.map((n, i) => n ? `<i style="flex:${n} 0 0;background:${DASH_SERIES[i].cor}"></i>` : '').join('')}</div></div>`).join('')}</div>
     </div><div class="eixo">${meses.map((m, i) => `<span${(meses.length - 1 - i) % acadaCel ? ' class="so-larga"' : ''}>${(meses.length - 1 - i) % acada && (meses.length - 1 - i) % acadaCel ? '' : nomeMes(m.mes)}</span>`).join('')}</div></div>
-    <details class="nao-imprimir"><summary>Ver em tabela</summary><div class="rola"><table class="tabela"><thead><tr><th>Mês</th>${DASH_SERIES.map((s) => `<th>${s.nome}</th>`).join('')}<th>Total</th></tr></thead>
+    <details class="nao-imprimir"><summary>Ver em tabela</summary><div class="rola"><table class="tabela"><thead><tr><th>${meses[0].mes.length === 4 ? 'Ano' : 'Mês'}</th>${DASH_SERIES.map((s) => `<th>${s.nome}</th>`).join('')}<th>Total</th></tr></thead>
       <tbody>${meses.map((m) => `<tr><td>${nomeMes(m.mes)}</td>${m.series.map((n) => `<td>${n}</td>`).join('')}<td><b>${m.total}</b></td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
@@ -1736,7 +1743,7 @@ function corpoDashHTML(d) {
     return `<g class="alvo" tabindex="0" transform="translate(${x} ${y})" data-dica="${esc(`${p}\n${n} de ${total} (${pct(n, total)})`)}"><circle r="${raio + 7}" fill="${cor}" fill-opacity=".18"/>
       <circle r="${raio + 4.5}" fill="none" stroke="${cor}" stroke-width="2"/><circle r="${raio}" fill="${cor}"/><text y="4.3">${n}</text></g>`;
   }).join('');
-  const lados = (g) => [g.d && `direita ${g.d}`, g.e && `esquerda ${g.e}`].filter(Boolean).join(' · ');
+  const lados = (g) => [g.d && `direita ${g.d}`, g.e && `esquerda ${g.e}`, g.s && `lado não informado ${g.s}`].filter(Boolean).join(' · ');
   return `<div class="corpo-dash"><div class="corpo"><svg viewBox="0 6 300 626" role="img" aria-label="Acidentes por parte do corpo, visto de frente">
       <image href="${CORPO_IMG}" x="30" y="6" width="240" height="626"/><g class="alvos">${alvos}</g>
       <text class="lado" x="46" y="80">Direita</text><text class="lado" x="254" y="80">Esquerda</text></svg></div>
@@ -1769,7 +1776,7 @@ function desenharDash() {
     ${!d.lista.length ? `<div class="card">${nada('Nenhuma ocorrência neste período e nesta obra.')}</div>` : `<div class="grade-dash">
       <section class="card"><h2>Acidentes por parte do corpo</h2>${d.comLesao.length ? `<p class="sub">${plural(d.comLesao.length, 'acidente', 'acidentes')} com lesão. Um acidente pode ter mais de uma parte atingida.</p>${corpoDashHTML(d)}` : nada('Nenhum acidente com lesão neste período.')}</section>
       <div>
-        <section class="card"><h2>Ocorrências por mês</h2>${d.cortado ? '<p class="sub">Últimos 24 meses.</p>' : ''}${mesesHTML(d.meses)}</section>
+        <section class="card"><h2>Ocorrências por ${d.porAno ? 'ano' : 'mês'}</h2>${mesesHTML(d.meses)}</section>
         <section class="card"><h2>Por tipo de ocorrência</h2>${barrasHTML(d.tipos, d.lista.length)}</section>
       </div>
       <section class="card"><h2>Por obra</h2>${barrasHTML(d.obras, d.lista.length)}</section>
@@ -1801,7 +1808,7 @@ function exportarCSV() {
   const linhas = filtrarRegistros();
   const cab = ['Nº', 'Tipo', 'Data', 'Hora', 'Técnico', 'Obra', 'Endereço', 'Latitude', 'Longitude', 'Resumo', 'NCs', 'Status', 'Parecer'];
   const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-  const csv = [cab, ...linhas.map((r) => [r.numero, TIPOS[r.tipo].nome, fmtData(r.criado_em), fmtHora(r.criado_em), r.autor_nome, r.obra, r.endereco,
+  const csv = [cab, ...linhas.map((r) => [r.numero, TIPOS[r.tipo].nome, fmtData(dataLista(r)), r.dados?.importado ? '' : fmtHora(r.criado_em), r.autor_nome, r.obra, r.endereco,
     r.latitude ?? '', r.longitude ?? '', resumoReg(r), ncsDe(r), STATUS[r.status], r.parecer])].map((l) => l.map(q).join(';')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
@@ -1856,8 +1863,8 @@ function detalheHTML(r, urls, hist) {
     const c = CLASSIF[d.classificacao] || {};
     const ac = d.acidentado || {};
     especifico = `<section class="card" style="border-left:5px solid ${c.cor || '#999'}"><h2>2. Classificação da ocorrência</h2><div class="grade-dados">
-        ${dado('Classificação', c.nome)}${dado('Tipo de acidente', TIPO_ACID[d.tipo_acidente])}${dado('Frente', d.frente)}${dado('Data do acidente (relato)', d.data_ocorrencia ? fmtData(diaAcidente(r)) : '')}${dado('Horário do acidente (relato)', d.hora_ocorrencia)}${dado('Quando aconteceu (relato)', MOMENTO[d.momento])}</div>
-        ${c.lesao ? `<div class="alerta vermelho" style="margin:12px 0 0">${ico('ocorrencia')}<span>${d.classificacao === 'fatal' ? 'Óbito — CAT e comunicação à autoridade policial <b>imediatas</b>.' : `Prazo da CAT: até <b>${prazoCAT(diaAcidente(r))}</b> (1º dia útil após ${fmtData(diaAcidente(r))}).`}</span></div>` : ''}
+        ${dado('Classificação', c.nome)}${dado('Tipo de acidente', TIPO_ACID[d.tipo_acidente])}${dado('Frente', d.frente)}${dado('Data do acidente (relato)', d.data_ocorrencia ? fmtData(diaAcidente(r)) : '')}${dado('Horário do acidente (relato)', d.hora_ocorrencia)}${dado('Quando aconteceu (relato)', MOMENTO[d.momento])}${dado('Abertura de CAT', d.cat_aberta)}</div>
+        ${c.lesao && !d.importado ? `<div class="alerta vermelho" style="margin:12px 0 0">${ico('ocorrencia')}<span>${d.classificacao === 'fatal' ? 'Óbito — CAT e comunicação à autoridade policial <b>imediatas</b>.' : `Prazo da CAT: até <b>${prazoCAT(diaAcidente(r))}</b> (1º dia útil após ${fmtData(diaAcidente(r))}).`}</span></div>` : ''}
       </section>
       ${c.lesao ? `<section class="card"><h2>3. Acidentado</h2><div class="grade-dados">
         ${dado('Nome', ac.nome)}${dado('Função', ac.funcao)}${dado('Vínculo', ac.vinculo)}${dado('Parte do corpo', (d.partes_corpo || []).join(', '))}${dado('Outro local / detalhe', d.parte_outro)}${dado('Lado da lesão (CAT)', d.lado_lesao)}${dado('Natureza da lesão', d.natureza)}${dado('Atendimento', d.atendimento)}</div>${temNoBoneco(d.partes_corpo || []) ? corpoHTML(d.partes_corpo, false) : ''}</section>` : ''}
@@ -1883,7 +1890,7 @@ function detalheHTML(r, urls, hist) {
     <div>
       <section class="card"><h2>1. Identificação geral</h2><div class="grade-dados">
         ${dado('Obra / local', r.obra)}${dado('Endereço', r.endereco)}
-        <div class="dado"><small>Data e hora do envio (servidor)</small><div><b>${fmtDataHora(r.criado_em)}</b></div></div>
+        <div class="dado"><small>${d.importado ? 'Importado da planilha em' : 'Data e hora do envio (servidor)'}</small><div><b>${fmtDataHora(r.criado_em)}</b></div></div>
         ${dado('TST responsável', r.autor_nome)}
         ${mapa ? `<div class="dado"><small>Coordenadas GPS</small><div>${mapa}</div></div>` : ''}
       </div></section>
@@ -1910,7 +1917,7 @@ function detalheHTML(r, urls, hist) {
       <section class="card"><h2>Histórico</h2>
         <ul class="historico">
           ${hist.map((h) => `<li>${fmtDataHora(h.quando)} — ${esc(h.usuario_nome || '')} ${esc(String(h.acao).replace(/(novo|em_analise|concluido)/g, (k) => STATUS[k]))}</li>`).join('')}
-          <li>${fmtDataHora(r.criado_em)} — enviado por ${esc(r.autor_nome)}</li>
+          <li>${fmtDataHora(r.criado_em)} — ${d.importado ? 'importado de ' + esc(d.importado) : 'enviado por ' + esc(r.autor_nome)}</li>
         </ul></section>
     </aside>
   </div>`;
