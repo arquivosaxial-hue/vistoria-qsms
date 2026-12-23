@@ -38,6 +38,9 @@ on conflict (descricao) do nothing;
 update public.checklist_itens
    set so_servico = (select id from public.opcoes where tipo = 'servico' and nome = 'Trabalho em altura')
  where descricao = 'Uso de Cinto de Segurança tipo Paraquedista para Trabalho em Altura';
+update public.checklist_itens
+   set so_servico = (select id from public.opcoes where tipo = 'servico' and nome = 'Movimentação de carga')
+ where descricao = 'Uso de cinta adequada para movimentação de carga';
 commit;
 
 select 'servico' as lista, ordem, nome, ativo, null as so_com from public.opcoes where tipo = 'servico'
