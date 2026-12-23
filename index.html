@@ -187,8 +187,25 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 .kpi small{display:block;color:var(--suave);font-size:13px}
 .kpi b{font-size:28px;color:var(--navy)}
 .kpi.vermelho b{color:var(--vermelho)}
-.filtros{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px}
+.filtros{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px}
 @media (max-width:820px){.filtros{grid-template-columns:1fr 1fr}}
+.filtros>*{min-width:0}
+@media (max-width:820px){.filtros>input{grid-column:1/-1}}
+.separar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;color:var(--suave);font-size:14px}
+.lista-reg{grid-template-columns:minmax(0,1fr)}
+.grupo{min-width:0;background:#fff;border-radius:var(--raio);box-shadow:var(--sombra);padding:0 14px}
+.grupo[open]{padding-bottom:14px}
+.grupo summary{display:flex;gap:10px;align-items:center;padding:14px 0;cursor:pointer;list-style:none}
+.grupo summary::-webkit-details-marker{display:none}
+.grupo summary::before{content:'›';font-size:22px;line-height:1;color:var(--suave);transition:transform .15s}
+.grupo[open] summary::before{transform:rotate(90deg)}
+.grupo summary b{flex:1;min-width:0;color:var(--navy);font-size:17px;overflow-wrap:anywhere}
+.grupo .selos{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.grupo .qtd{color:var(--suave);font-size:13px;white-space:nowrap}
+.grupo h3{display:flex;gap:6px;align-items:center;margin:10px 0 8px;font-size:14px;color:var(--suave)}
+.grupo h3 svg{width:18px;height:18px}
+.grupo .reg{margin-bottom:8px}
+@media (max-width:600px){.grupo summary{flex-wrap:wrap;row-gap:6px}.grupo summary b{flex-basis:calc(100% - 30px)}.grupo .selos{width:100%;justify-content:flex-start;padding-left:18px}}
 .filtros-tipo{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
 .lista-reg{display:grid;gap:10px}
 .reg{display:flex;gap:14px;align-items:center;background:#fff;border-radius:12px;padding:12px 14px;box-shadow:var(--sombra);cursor:pointer;border-left:5px solid var(--cor);text-align:left;border-top:0;border-right:0;border-bottom:0;width:100%}
@@ -302,7 +319,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.7.0';
+const APP_VERSION = 'v1.8.0';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -686,7 +703,7 @@ const S = {
   perfil: null,
   listas: { opcoes: [], checklist: [] },
   form: null,          // formulário aberto: {tipo, fotos:[], geo, editId, sujo}
-  admin: { aba: 'registros', registros: [], filtros: { tipo: '', tecnico: '', periodo: '30', status: '', busca: '', lixeira: false }, usuarios: [] },
+  admin: { aba: 'registros', registros: [], separar: 'obra', abertos: new Set(), filtros: { tipo: '', obra: '', tecnico: '', periodo: '30', status: '', busca: '', lixeira: false }, usuarios: [] },
 };
 const app = () => $('#app');
 const foraDaLista = (obra) => !!obra && !opcoesDe('obra').some((o) => o.nome === obra);
@@ -1295,6 +1312,20 @@ function resumoReg(r) {
   return CLASSIF[r.dados?.classificacao]?.nome || '';
 }
 
+// "Obra X" e "obra  x" contam como a mesma obra.
+const chaveObra = (r) => (r.obra || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+const chaveAutor = (r) => String(r.autor_id || r.autor_nome || '');
+const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true });
+function agrupar(lista, por) {
+  const grupos = new Map();
+  lista.forEach((r) => {
+    const k = por === 'obra' ? chaveObra(r) : chaveAutor(r);
+    if (!grupos.has(k)) grupos.set(k, { chave: k, nome: (por === 'obra' ? r.obra?.trim() : r.autor_nome) || (por === 'obra' ? 'Sem obra informada' : 'Sem nome'), regs: [] });
+    grupos.get(k).regs.push(r);
+  });
+  return [...grupos.values()].sort(porNome);
+}
+
 function filtrarRegistros() {
   const f = S.admin.filtros;
   const limite = f.periodo ? Date.now() - Number(f.periodo) * 864e5 : 0;
@@ -1302,6 +1333,7 @@ function filtrarRegistros() {
   return S.admin.registros.filter((r) =>
     (f.lixeira ? r.excluido_em : !r.excluido_em)
     && (!f.tipo || r.tipo === f.tipo)
+    && (!f.obra || chaveObra(r) === f.obra)
     && (!f.tecnico || r.autor_id === f.tecnico)
     && (!f.status || r.status === f.status)
     && (!limite || new Date(r.criado_em).getTime() >= limite)
@@ -1313,6 +1345,7 @@ function desenharRegistros() {
   const mes = todos.filter((r) => Date.now() - new Date(r.criado_em) < 30 * 864e5);
   const urgentes = todos.filter((r) => ehLesao(r) && r.status !== 'concluido');
   const tecnicos = [...new Map(S.admin.registros.map((r) => [r.autor_id, r.autor_nome])).entries()];
+  const obras = agrupar(S.admin.registros, 'obra');
   const f = S.admin.filtros;
   $('#aba').innerHTML = `
     ${urgentes.map((r) => `<div class="alerta vermelho" style="cursor:pointer" onclick="ir('registro',{id:'${r.id}'})">${ico('ocorrencia')}
@@ -1328,7 +1361,9 @@ function desenharRegistros() {
     <div class="card">
       <div class="filtros">
         <input type="search" placeholder="Buscar obra, endereço, nº, técnico…" value="${esc(f.busca)}" oninput="S.admin.filtros.busca=this.value;desenharListaReg()">
-        <select onchange="S.admin.filtros.tecnico=this.value;desenharListaReg()"><option value="">Todos os técnicos</option>
+        <select aria-label="Obra" onchange="S.admin.filtros.obra=this.value;desenharListaReg()"><option value="">Todas as obras</option>
+          ${obras.map((o) => `<option value="${esc(o.chave)}" ${f.obra === o.chave ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>
+        <select onchange="S.admin.filtros.tecnico=this.value;desenharListaReg()"><option value="">Todos os usuários</option>
           ${tecnicos.map(([id, n]) => `<option value="${esc(id)}" ${f.tecnico === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
         <select onchange="S.admin.filtros.periodo=this.value;desenharListaReg()">
           ${[['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias'], ['365', 'Último ano'], ['', 'Todo o período']].map(([v, n]) => `<option value="${v}" ${f.periodo === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -1342,25 +1377,48 @@ function desenharRegistros() {
         <button class="btn sec peq" onclick="ir('admin',{aba:'registros'},true)">${ico('atualizar')} Atualizar</button>
       </div>
     </div>
+    <div class="separar"><span>Separar por</span>
+      <div class="chips">${[['obra', 'Obra'], ['usuario', 'Usuário'], ['', 'Lista única']].map(([k, n]) => `<label class="chip"><input type="radio" name="sep" ${S.admin.separar === k ? 'checked' : ''} onchange="S.admin.separar='${k}';desenharListaReg()"><span>${n}</span></label>`).join('')}</div></div>
     <div id="lista-reg" class="lista-reg"></div>`;
   desenharListaReg();
 }
 
+function linhaReg(r) {
+  const T = TIPOS[r.tipo];
+  const c = CLASSIF[r.dados?.classificacao];
+  const nc = ncsDe(r);
+  return `<button class="reg" style="--cor:${c ? c.cor : T.cor};--cor-bg:${c ? c.bg : T.bg}" onclick="ir('registro',{id:'${r.id}'})">
+    <span class="bolha">${ico(r.tipo)}</span>
+    <span class="meio"><b>${esc(T.nome)} nº ${r.numero} · ${esc(r.obra)}</b>
+      <small>${esc(resumoReg(r))}</small>
+      <small>${esc(r.autor_nome)}${r.endereco ? ' · ' + esc(r.endereco) : ''}</small></span>
+    <span class="lado">${fmtData(r.criado_em)}<br><b>${fmtHora(r.criado_em)}</b><br>
+      ${nc ? `<span class="selo vermelho">${nc} NC</span> ` : ''}<span class="selo ${r.status}">${STATUS[r.status]}</span></span>
+  </button>`;
+}
+
 function desenharListaReg() {
   const lista = filtrarRegistros();
-  $('#lista-reg').innerHTML = lista.length ? lista.map((r) => {
-    const T = TIPOS[r.tipo];
-    const c = CLASSIF[r.dados?.classificacao];
-    const nc = ncsDe(r);
-    return `<button class="reg" style="--cor:${c ? c.cor : T.cor};--cor-bg:${c ? c.bg : T.bg}" onclick="ir('registro',{id:'${r.id}'})">
-      <span class="bolha">${ico(r.tipo)}</span>
-      <span class="meio"><b>${esc(T.nome)} nº ${r.numero} · ${esc(r.obra)}</b>
-        <small>${esc(resumoReg(r))}</small>
-        <small>${esc(r.autor_nome)}${r.endereco ? ' · ' + esc(r.endereco) : ''}</small></span>
-      <span class="lado">${fmtData(r.criado_em)}<br><b>${fmtHora(r.criado_em)}</b><br>
-        ${nc ? `<span class="selo vermelho">${nc} NC</span> ` : ''}<span class="selo ${r.status}">${STATUS[r.status]}</span></span>
-    </button>`;
-  }).join('') : `<div class="vazio">Nenhum registro com esses filtros.</div>`;
+  const por = S.admin.separar;
+  if (!lista.length) { $('#lista-reg').innerHTML = `<div class="vazio">Nenhum registro com esses filtros.</div>`; return; }
+  if (!por) { $('#lista-reg').innerHTML = lista.map(linhaReg).join(''); return; }
+  const outro = por === 'obra' ? 'usuario' : 'obra';
+  const grupos = agrupar(lista, por);
+  $('#lista-reg').innerHTML = grupos.map((g) => {
+    const id = `${por}|${g.chave}`;
+    const novos = g.regs.filter((r) => r.status === 'novo').length;
+    const oc = g.regs.filter((r) => r.tipo === 'ocorrencia').length;
+    const aberto = grupos.length === 1 || S.admin.filtros.busca || S.admin.abertos.has(id);
+    return `<details class="grupo" ${aberto ? 'open' : ''}>
+      <summary data-grupo="${esc(id)}" onclick="lembrarGrupo(this)"><b>${esc(g.nome)}</b>
+        <span class="selos">${novos ? `<span class="selo novo">${novos} ${novos > 1 ? 'novos' : 'novo'}</span>` : ''}${oc ? `<span class="selo vermelho">${oc} ${oc > 1 ? 'ocorrências' : 'ocorrência'}</span>` : ''}<span class="qtd">${g.regs.length} ${g.regs.length > 1 ? 'registros' : 'registro'}</span></span></summary>
+      ${agrupar(g.regs, outro).map((s) => `<h3>${ico(outro === 'obra' ? 'visita' : 'capacete')} ${esc(s.nome)} <small>(${s.regs.length})</small></h3>${s.regs.map(linhaReg).join('')}`).join('')}
+    </details>`;
+  }).join('');
+}
+// o clique acontece antes de o grupo abrir ou fechar
+function lembrarGrupo(el) {
+  S.admin.abertos[el.parentElement.open ? 'delete' : 'add'](el.dataset.grupo);
 }
 
 function exportarCSV() {
