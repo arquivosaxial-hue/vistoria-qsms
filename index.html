@@ -300,7 +300,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.5.2';
+const APP_VERSION = 'v1.5.3';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -557,7 +557,7 @@ const Demo = {
     const opcoes = [
       ...op('tema_dds', ['Uso correto de EPI','Trabalho em altura (NR-35)','Escavações e valas','Sinalização e isolamento de área','Riscos elétricos (NR-10)','Máquinas e equipamentos (NR-12)','Ordem e limpeza no canteiro','Calor, hidratação e protetor solar','Trânsito e operação próxima a vias','Ergonomia e levantamento de cargas','Prevenção de incêndio','Comunicação de incidentes e quase-acidentes']),
       ...op('servico', ['Escavação','Repavimentação / asfalto','Assentamento de rede (água/esgoto)','Concretagem','Alvenaria','Armação / forma','Instalações elétricas','Demolição','Trabalho em altura','Içamento de cargas','Calçada / meio-fio']),
-      ...op('obra', ['Repavimentação Iguá — Lote 1','Obra Centro — Rua Principal']),
+      ...op('obra', ['IGUÁ SANEAMENTO','CONSÓRCIO IEA IMBASSAÍ','Repavimentação Iguá — Lote 1','Obra Centro — Rua Principal']),
     ];
     const adm = { id: novoId(), nome: 'Engenheira (demo)', email: 'admin@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'admin', funcao: 'Engenheira de Segurança do Trabalho', registro: '', ativo: true };
     const t1 = { id: novoId(), nome: 'Técnico 1 (demo)', email: 'tecnico1@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'tecnico', funcao: 'Vistoria QSMS', registro: '', ativo: true };
@@ -682,6 +682,7 @@ const S = {
   admin: { aba: 'registros', registros: [], filtros: { tipo: '', tecnico: '', periodo: '30', status: '', busca: '', lixeira: false }, usuarios: [] },
 };
 const app = () => $('#app');
+const foraDaLista = (obra) => !!obra && !opcoesDe('obra').some((o) => o.nome === obra);
 const opcoesDe = (tipo, soAtivas = true) => S.listas.opcoes.filter((o) => o.tipo === tipo && (!soAtivas || o.ativo));
 
 // Navegação com o botão "voltar" do celular.
@@ -825,6 +826,7 @@ function guardarEnviado(item) {
 }
 
 function telaTecnico() {
+  api.listas().then((l) => { S.listas = l; }).catch(() => {});   // obra nova aparece sem precisar sair do app
   const nome = (S.perfil.nome || '').split(/\s+/)[0];
   const env = enviadosLocais();
   const ehAdmin = S.perfil.papel === 'admin';
@@ -877,8 +879,12 @@ function corpoForm(tipo, r) {
   const local = `
     <section class="card"><h2>${ico('pino')} Local</h2>
       <div class="campo"><label for="f-obra" class="req">Obra / local</label>
-        <input type="text" id="f-obra" name="obra" list="dl-obras" value="${esc(r.obra)}" placeholder="Nome da obra ou frente de serviço" autocomplete="off">
-        <datalist id="dl-obras">${opcoesDe('obra').map((o) => `<option value="${esc(o.nome)}">`).join('')}</datalist></div>
+        <select id="f-obra" name="obra" onchange="$('#f-obra-outra-c').hidden=this.value!=='__outra'">
+          <option value="">Selecione a obra…</option>
+          ${opcoesDe('obra').map((o) => `<option value="${esc(o.nome)}" ${r.obra === o.nome ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}
+          <option value="__outra" ${foraDaLista(r.obra) ? 'selected' : ''}>Outro local…</option>
+        </select>
+        <div id="f-obra-outra-c" style="margin-top:8px" ${foraDaLista(r.obra) ? '' : 'hidden'}><input type="text" name="obra_outra" aria-label="Nome da obra ou local" placeholder="Qual é a obra ou local?" value="${esc(foraDaLista(r.obra) ? r.obra : '')}" autocomplete="off"></div></div>
       <div class="campo"><label for="f-endereco" class="${tipo === 'dds' ? '' : 'req'}">Endereço</label>
         <textarea id="f-endereco" name="endereco" rows="2" placeholder="Rua, número, bairro, cidade">${esc(r.endereco)}</textarea>
         <button type="button" class="btn sec peq" style="margin-top:8px" onclick="usarLocalizacao()">${ico('pino')} Usar minha localização</button>
@@ -1121,7 +1127,7 @@ function coletarForm() {
 
   const tipo = S.form.tipo;
   const base = {
-    tipo, obra: v('obra'), endereco: v('endereco'),
+    tipo, obra: v('obra') === '__outra' ? v('obra_outra') : v('obra'), endereco: v('endereco'),
     latitude: S.form.geo?.lat ?? null, longitude: S.form.geo?.lng ?? null, precisao_m: S.form.geo?.prec ?? null,
   };
   exigir(base.obra, 'Informe a obra / local.', $('#f-obra'));
@@ -1659,7 +1665,7 @@ function desenharListas() {
       ${secao('Assuntos de DDS', 'Aparecem na lista do DDS. O técnico também pode digitar outro.', 'opcoes', 'tema_dds', opcoesDe('tema_dds', false), 'nome')}
       ${secao('Serviços', 'Opções do campo "Qual o serviço?" da visita.', 'opcoes', 'servico', opcoesDe('servico', false), 'nome')}
     </div>
-    ${secao('Obras em andamento', 'Sugestões no campo "Obra / local".', 'opcoes', 'obra', opcoesDe('obra', false), 'nome')}`;
+    ${secao('Obras em andamento', 'Lista do campo "Obra / local". O técnico escolhe uma destas ou "Outro local…". Desmarque "ativo" quando a obra terminar.', 'opcoes', 'obra', opcoesDe('obra', false), 'nome')}`;
 }
 async function salvarItem(tabela, id, campos) {
   try { await api.salvarLinha(tabela, { id, ...campos }); await carregarListas(); desenharListas(); toast('Salvo.', 1500, 'ok'); }
