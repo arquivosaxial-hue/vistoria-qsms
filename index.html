@@ -89,7 +89,7 @@ a{color:var(--azul-escuro)}
 .campo>label,.rotulo{display:block;font-weight:600;font-size:14px;margin-bottom:6px;color:#34414c}
 .campo .dica{font-size:13px;color:var(--suave);margin-top:4px}
 .req::after{content:" *";color:var(--vermelho)}
-input[type=text],input[type=number],input[type=password],input[type=search],select,textarea{
+input[type=text],input[type=number],input[type=password],input[type=search],input[type=date],input[type=time],select,textarea{
   width:100%;border:1.5px solid var(--borda);border-radius:10px;padding:11px 12px;background:#fff;min-height:46px;font-size:16px}
 textarea{min-height:84px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);box-shadow:0 0 0 3px rgba(27,123,184,.15)}
@@ -302,7 +302,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.6.0';
+const APP_VERSION = 'v1.7.0';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -406,6 +406,9 @@ function fmtDataHora(iso) {
 }
 function fmtData(iso) { return new Date(iso).toLocaleDateString('pt-BR', { timeZone: FUSO }); }
 function fmtHora(iso) { return new Date(iso).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }); }
+const hojeISO = () => new Date().toLocaleDateString('en-CA', { timeZone: FUSO });   // aaaa-mm-dd
+// Dia do acidente informado pelo técnico; nos registros antigos, o dia do envio.
+const diaAcidente = (r) => r.dados?.data_ocorrencia ? `${r.dados.data_ocorrencia}T12:00:00-03:00` : r.criado_em;
 // Prazo da CAT (Lei 8.213/91, art. 22): até o 1º dia útil seguinte; óbito = imediato.
 function prazoCAT(iso) {
   const [d, m, a] = fmtData(iso).split('/').map(Number);
@@ -956,9 +959,15 @@ function corpoForm(tipo, r) {
       <div id="aviso-cat" class="alerta vermelho" style="margin-top:14px" hidden>${ico('ocorrencia')}
         <span>Houve lesão: a empresa será avisada com <b>prioridade</b>. A CAT deve ser emitida até o 1º dia útil seguinte (óbito: imediatamente). Comunique também por telefone.</span></div>
     </section>
-    <section class="card"><h2>Quando aconteceu?</h2>
-      <div class="opcoes-grandes">${Object.entries(MOMENTO).map(([k, v]) => `
-        <label class="opcao"><input type="radio" name="momento" value="${k}" ${d.momento === k ? 'checked' : ''}><span class="caixa"><b>${esc(v)}</b></span></label>`).join('')}
+    <section class="card"><h2>Comunicação preliminar</h2>
+      ${d.momento ? `<input type="hidden" name="momento" value="${esc(d.momento)}">` : ''}
+      <div class="campo"><label for="f-frente" class="req">Frente</label>
+        <input type="text" id="f-frente" name="frente" value="${esc(d.frente)}" placeholder="Frente de serviço ou equipe" autocomplete="off"></div>
+      <div class="duas">
+        <div class="campo"><label for="f-data-oc" class="req">Data do acidente</label>
+          <input type="date" id="f-data-oc" name="data_ocorrencia" max="${hojeISO()}" value="${esc(d.data_ocorrencia)}"></div>
+        <div class="campo"><label for="f-hora-oc" class="req">Horário do acidente</label>
+          <input type="time" id="f-hora-oc" name="hora_ocorrencia" value="${esc(d.hora_ocorrencia)}"></div>
       </div>
     </section>
     <section class="card" id="sec-lesao" hidden><h2>Acidentado</h2>
@@ -987,6 +996,7 @@ function corpoForm(tipo, r) {
       <div class="campo"><label for="f-causa">Causa provável</label><textarea id="f-causa" name="causa">${esc(d.causa)}</textarea></div>
       <div class="campo"><label for="f-acoes">Ações imediatas tomadas</label><textarea id="f-acoes" name="acoes_imediatas" placeholder="Isolamento da área, paralisação, primeiros socorros…">${esc(d.acoes_imediatas)}</textarea></div>
       <div class="campo"><label for="f-test">Testemunhas</label><input type="text" id="f-test" name="testemunhas" value="${esc(d.testemunhas)}" placeholder="Nomes"></div>
+      <div class="campo"><label for="f-obs">Observações</label><textarea id="f-obs" name="observacoes">${esc(d.observacoes)}</textarea></div>
     </section>
     <section class="card"><h2>${ico('camera')} Fotos</h2>${blocoFotos(true)}
       <p class="dica" style="font-size:13px;color:var(--suave)">Local, equipamento, condição insegura. Não é preciso fotografar a lesão.</p></section>`;
@@ -1179,17 +1189,24 @@ function coletarForm() {
     const classificacao = marcado('classificacao');
     const lesao = !!CLASSIF[classificacao]?.lesao;
     dados = {
-      classificacao, momento: marcado('momento'),
+      classificacao, frente: v('frente'), data_ocorrencia: v('data_ocorrencia'), hora_ocorrencia: v('hora_ocorrencia'),
+      ...(v('momento') ? { momento: v('momento') } : {}),   // só em registros antigos
       tipo_acidente: lesao ? marcado('tipo_acidente') : '',
       acidentado: lesao ? { nome: v('ac_nome'), funcao: v('ac_funcao'), vinculo: marcado('ac_vinculo') } : null,
       partes_corpo: lesao ? marcados('partes_corpo') : [],
       natureza: lesao ? marcado('natureza') : '',
       atendimento: lesao ? marcado('atendimento') : '',
       dano_material: classificacao === 'sem_lesao' ? v('dano_material') : '',
-      descricao: v('descricao'), causa: v('causa'), acoes_imediatas: v('acoes_imediatas'), testemunhas: v('testemunhas'),
+      descricao: v('descricao'), causa: v('causa'), acoes_imediatas: v('acoes_imediatas'), testemunhas: v('testemunhas'), observacoes: v('observacoes'),
     };
     exigir(classificacao, 'Escolha o que aconteceu (tipo de ocorrência).', null);
-    exigir(dados.momento, 'Informe quando aconteceu.', null);
+    if (!dados.momento) {
+      exigir(dados.frente, 'Informe a frente.', $('#f-frente'));
+      exigir(dados.data_ocorrencia, 'Informe a data do acidente.', $('#f-data-oc'));
+      exigir(dados.hora_ocorrencia, 'Informe o horário do acidente.', $('#f-hora-oc'));
+    }
+    exigir(!dados.data_ocorrencia || dados.data_ocorrencia <= hojeISO(), 'A data do acidente não pode ser no futuro.', $('#f-data-oc'));
+    exigir(dados.data_ocorrencia !== hojeISO() || !dados.hora_ocorrencia || dados.hora_ocorrencia <= fmtHora(new Date()), 'O horário do acidente não pode ser no futuro.', $('#f-hora-oc'));
     if (lesao) exigir(dados.acidentado.nome, 'Informe o nome do acidentado.', $('#f-acn'));
     exigir(dados.descricao, 'Descreva o ocorrido.', $('#f-desc'));
   }
@@ -1300,7 +1317,7 @@ function desenharRegistros() {
   $('#aba').innerHTML = `
     ${urgentes.map((r) => `<div class="alerta vermelho" style="cursor:pointer" onclick="ir('registro',{id:'${r.id}'})">${ico('ocorrencia')}
       <span><b>${esc(CLASSIF[r.dados.classificacao].nome)}</b> — ${esc(r.obra)} · ${esc(r.autor_nome)} · ${fmtDataHora(r.criado_em)}<br>
-      ${r.dados.classificacao === 'fatal' ? '<b>Óbito: comunicação imediata à Previdência e à autoridade policial.</b>' : `CAT até <b>${prazoCAT(r.criado_em)}</b> (1º dia útil seguinte). Toque para abrir.`}</span></div>`).join('')}
+      ${r.dados.classificacao === 'fatal' ? '<b>Óbito: comunicação imediata à Previdência e à autoridade policial.</b>' : `CAT até <b>${prazoCAT(diaAcidente(r))}</b> (1º dia útil seguinte). Toque para abrir.`}</span></div>`).join('')}
     <div class="kpis">
       <div class="kpi"><small>Novos (não abertos)</small><b>${todos.filter((r) => r.status === 'novo').length}</b></div>
       <div class="kpi"><small>DDS · 30 dias</small><b>${mes.filter((r) => r.tipo === 'dds').length}</b></div>
@@ -1405,14 +1422,14 @@ function detalheHTML(r, urls, hist) {
     const c = CLASSIF[d.classificacao] || {};
     const ac = d.acidentado || {};
     especifico = `<section class="card" style="border-left:5px solid ${c.cor || '#999'}"><h2>2. Classificação da ocorrência</h2><div class="grade-dados">
-        ${dado('Classificação', c.nome)}${dado('Tipo de acidente', TIPO_ACID[d.tipo_acidente])}${dado('Quando aconteceu (relato)', MOMENTO[d.momento])}</div>
-        ${c.lesao ? `<div class="alerta vermelho" style="margin:12px 0 0">${ico('ocorrencia')}<span>${d.classificacao === 'fatal' ? 'Óbito — CAT e comunicação à autoridade policial <b>imediatas</b>.' : `Prazo da CAT: até <b>${prazoCAT(r.criado_em)}</b> (1º dia útil após ${fmtData(r.criado_em)}).`}</span></div>` : ''}
+        ${dado('Classificação', c.nome)}${dado('Tipo de acidente', TIPO_ACID[d.tipo_acidente])}${dado('Frente', d.frente)}${dado('Data do acidente (relato)', d.data_ocorrencia ? fmtData(diaAcidente(r)) : '')}${dado('Horário do acidente (relato)', d.hora_ocorrencia)}${dado('Quando aconteceu (relato)', MOMENTO[d.momento])}</div>
+        ${c.lesao ? `<div class="alerta vermelho" style="margin:12px 0 0">${ico('ocorrencia')}<span>${d.classificacao === 'fatal' ? 'Óbito — CAT e comunicação à autoridade policial <b>imediatas</b>.' : `Prazo da CAT: até <b>${prazoCAT(diaAcidente(r))}</b> (1º dia útil após ${fmtData(diaAcidente(r))}).`}</span></div>` : ''}
       </section>
       ${c.lesao ? `<section class="card"><h2>3. Acidentado</h2><div class="grade-dados">
         ${dado('Nome', ac.nome)}${dado('Função', ac.funcao)}${dado('Vínculo', ac.vinculo)}${dado('Parte do corpo', (d.partes_corpo || []).join(', '))}${dado('Natureza da lesão', d.natureza)}${dado('Atendimento', d.atendimento)}</div></section>` : ''}
       ${d.dano_material ? `<section class="card"><h2>Dano material</h2>${dado('', d.dano_material)}</section>` : ''}
       <section class="card quebravel"><h2>${c.lesao ? '4' : '3'}. Relato</h2><div class="grade-dados" style="grid-template-columns:1fr">
-        ${dado('Descrição do ocorrido', d.descricao)}${dado('Causa provável', d.causa)}${dado('Ações imediatas', d.acoes_imediatas)}${dado('Testemunhas', d.testemunhas)}</div></section>`;
+        ${dado('Descrição do ocorrido', d.descricao)}${dado('Causa provável', d.causa)}${dado('Ações imediatas', d.acoes_imediatas)}${dado('Testemunhas', d.testemunhas)}${dado('Observações', d.observacoes)}</div></section>`;
   }
   const fotos = r.fotos || [];
   const titulosImp = { dds: 'REGISTRO DE DDS — DIÁLOGO DIÁRIO DE SEGURANÇA', visita: 'RELATÓRIO DE INSPEÇÃO DE CAMPO — SST', ocorrencia: 'COMUNICAÇÃO DE INCIDENTE / ACIDENTE — SST' };
