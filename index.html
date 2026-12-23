@@ -341,7 +341,7 @@ button.chip.on span{background:var(--vermelho);border-color:var(--vermelho);colo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.9.3';
+const APP_VERSION = 'v1.9.4';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -1061,7 +1061,7 @@ function corpoForm(tipo, r) {
         <div id="partes-sel" aria-live="polite">${partesMarcadasHTML(d.partes_corpo || [])}</div>
         <span class="rotulo">Mais detalhe</span>
         <div class="chips">${PARTES_DETALHE.map((v) => `<button type="button" class="chip" data-parte="${esc(v)}" onclick="alternarParte(this.dataset.parte)"><span>${esc(v)}</span></button>`).join('')}</div></div>
-      <div class="campo" id="campo-lado"><span class="rotulo req">Lado da lesão (para a CAT)</span>
+      <div class="campo" id="campo-lado"><span class="rotulo req">Lado da lesão</span>
         <div class="chips">${LADOS.map((v) => `<label class="chip"><input type="radio" name="lado_lesao" value="${v}" ${d.lado_lesao === v ? 'checked' : ''} onchange="conferirLado()"><span>${v}</span></label>`).join('')}</div></div>
       <div class="campo"><span class="rotulo">Natureza da lesão</span>
         <div class="chips">${NATUREZA.map((v) => `<label class="chip"><input type="radio" name="natureza" value="${esc(v)}" ${d.natureza === v ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div></div>
