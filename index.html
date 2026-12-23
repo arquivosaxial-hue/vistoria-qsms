@@ -300,7 +300,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 //  Ao publicar mudança: suba APP_VERSION aqui E a VERSION no sw.js
 //  (o GitHub confere — workflow "Conferir versão").
 // ============================================================
-const APP_VERSION = 'v1.5.0';
+const APP_VERSION = 'v1.5.1';
 const DDS_ATIVO = false;   // DDS oculto por enquanto: troque para true para mostrar o botão de novo
 const SUPABASE_URL = 'https://kypmzytfuyohkpjyjhqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_09CCO3e6hkpWPJ4NbFAr5g_SwofYhiG';   // pública (NUNCA a sb_secret_)
@@ -560,8 +560,8 @@ const Demo = {
       ...op('obra', ['Repavimentação Iguá — Lote 1','Obra Centro — Rua Principal']),
     ];
     const adm = { id: novoId(), nome: 'Engenheira (demo)', email: 'admin@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'admin', funcao: 'Engenheira de Segurança do Trabalho', registro: '', ativo: true };
-    const t1 = { id: novoId(), nome: 'Técnico 1 (demo)', email: 'tecnico1@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'tecnico', funcao: 'Técnico de Segurança do Trabalho', registro: '', ativo: true };
-    const t2 = { id: novoId(), nome: 'Técnico 2 (demo)', email: 'tecnico2@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'tecnico', funcao: 'Técnico de Segurança do Trabalho', registro: '', ativo: true };
+    const t1 = { id: novoId(), nome: 'Técnico 1 (demo)', email: 'tecnico1@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'tecnico', funcao: 'Vistoria QSMS', registro: '', ativo: true };
+    const t2 = { id: novoId(), nome: 'Técnico 2 (demo)', email: 'tecnico2@' + DOMINIO_USUARIO, senha: 'demo1234', papel: 'tecnico', funcao: 'Vistoria QSMS', registro: '', ativo: true };
     const h = (horas) => new Date(Date.now() - horas * 3600e3).toISOString();
     const reg = (n, tipo, autor, horas, extra) => ({
       id: novoId(), numero: n, tipo, autor_id: autor.id, autor_nome: autor.nome, latitude: null, longitude: null, precisao_m: null,
@@ -736,7 +736,7 @@ function telaInicio() {
     <div class="escolha">
       <button onclick="ir('login',{modo:'tecnico'})">
         <span class="bolha" style="background:#e8f2fa;color:#1B7BB8">${ico('capacete')}</span>
-        <span><b>Usuário</b><small>Técnico de segurança — registrar ${DDS_ATIVO ? 'DDS, ' : ''}visitas e ocorrências</small></span>
+        <span><b>Usuário</b><small>Vistoria QSMS — registrar ${DDS_ATIVO ? 'DDS, ' : ''}visitas e ocorrências</small></span>
       </button>
       <button onclick="ir('login',{modo:'admin'})">
         <span class="bolha" style="background:#12324F;color:#fff">${ico('escudo')}</span>
@@ -1534,7 +1534,7 @@ function formUsuario(id) {
              <div class="campo" id="u-senha-c"><label class="req">Senha provisória</label><input type="text" id="u-senha" minlength="8" value="${esc(senhaSugerida())}">
              <p class="dica">Mínimo 8 caracteres. Passe para o técnico: no primeiro acesso ele cria a própria senha.</p></div>`}
       <div class="duas">
-        <div class="campo"><label>Função</label><input type="text" id="u-funcao" value="${esc(u?.funcao ?? 'Técnico de Segurança do Trabalho')}"></div>
+        <div class="campo"><label>Função</label><input type="text" id="u-funcao" value="${esc(u?.funcao ?? 'Vistoria QSMS')}"></div>
         <div class="campo"><label>Registro profissional</label><input type="text" id="u-registro" value="${esc(u?.registro)}"></div>
       </div>
       <div class="campo"><label>Perfil</label><select id="u-papel" ${eu ? 'disabled' : ''}>

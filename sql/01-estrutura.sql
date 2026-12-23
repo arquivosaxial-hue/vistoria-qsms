@@ -29,7 +29,7 @@ create table if not exists public.perfis (
   id             uuid primary key references auth.users(id) on delete cascade,
   nome           text not null default '',
   email          text not null default '',   -- login (e-mail ou usuario@vistoria-qsms.app)
-  funcao         text not null default '',   -- ex.: Técnico de Segurança do Trabalho
+  funcao         text not null default '',   -- ex.: Vistoria QSMS
   registro       text not null default '',   -- ex.: registro profissional / MTE
   papel          text not null default 'tecnico'
                  check (papel in ('admin','tecnico')),

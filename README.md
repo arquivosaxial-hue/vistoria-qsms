@@ -6,7 +6,7 @@ App (PWA) para vistoria simplificada de obras: **DDS**, **Visita na Obra** e
 **Incidente / Acidente**. Funciona no celular, que pode instalar o app na tela
 inicial, e no computador.
 
-- **Usuário (técnico de segurança)** registra. Ele **não digita e não vê data
+- **Usuário (Vistoria QSMS)** registra. Ele **não digita e não vê data
   nem hora**: o servidor do Supabase grava esse dado no envio.
 - **Administrador (engenharia de segurança)** vê tudo com data e hora, edita
   (com histórico), analisa, gera PDF e planilha, e cadastra usuários.
